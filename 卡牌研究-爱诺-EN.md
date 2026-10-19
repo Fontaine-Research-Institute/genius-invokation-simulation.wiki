@@ -2,7 +2,7 @@
 
 > [[卡牌研究-爱诺|中文]] · English
 
-*Scope: character card 1216, Aino - card text (Chinese / English originals + keyword expansion + related rulebook entries), full implementation code, test records, and notes.*
+*Scope: the character card Aino - card text (Chinese / English originals + keyword expansion + related rulebook entries), full implementation code, test records, and notes.*
 
 ---
 
@@ -10,44 +10,51 @@
 
 ### 1.1 Card data
 
-| Item | Chinese | English |
-|---|---|---|
-| Card id | `1216` (character family) | `1216` |
-| Name | 爱诺 | Aino |
-| Max HP | 10 (`hp`) | 10 (`hp`) |
-| Max Energy | 2 (`maxenergy`; the data has no `energy` field) | 2 (`maxenergy`) |
-| Tags (verbatim) | 水元素 / 双手剑 / 挪德卡莱 | Hydro / Claymore / Nod-Krai |
-| Data files | `.cache/genshin-db/cards/ChineseSimplified/tcgcharactercards/aino.json` | `.cache/genshin-db/cards/English/tcgcharactercards/aino.json` |
+| Item | Content |
+|---|---|
+| Name | Aino |
+| Family | Character card |
+| Max HP | 10 |
+| Max Energy | 2 |
+| Tags | Hydro / Claymore / Nod-Krai |
+
+> [!NOTE]
+> Metadata is listed one item per row; this section contains only card-face text, never card ids or data-file paths.
 
 ### 1.2 Skills (Chinese / English verbatim)
 
-| Skill id | Name (zh / en) | Category (zh / en) | Chinese original | English original |
-|---|---|---|---|---|
-| 12161 | 敲打修理法 / Bish-Bash-Bosh Repair | 普通攻击 / Normal Attack | 造成2点物理伤害。 | Deals 2 Physical DMG. |
-| 12162 | 妙思捕手 / Musecatcher | 元素战技 / Elemental Skill | 造成2点水元素伤害，生成1层敏捷切换。如果手牌中有卡牌具有赋能，则改为造成3点水元素伤害. | Deal 2 Hydro DMG with 1 stack of Agile Switch created. If you have a card with Empowerment in your Hand, deal 3 Hydro DMG instead. |
-| 12163 | 精密水冷仪 / Precision Hydronic Cooler | 元素爆发 / Elemental Burst | 造成2点水元素伤害，召唤冷静一下鸭。 | Deals 2 Hydro DMG and summons Cool Your Jets Ducky. |
-| 12164 | 模块式高效运作 / Modular Efficiency Protocol | 被动技能 / Passive Skill | 【被动】我方卡牌被赋予赋能时：如果我方场上存在冷静一下鸭，则使其可用次数+1，否则自身获得1点充能。（每回合1次） | (Passive) When Empowerment is attached to your card: If there is Cool Your Jets Ducky on your side, it gains 1 Usage, otherwise, gains 1 Energy. (Once per Round) |
+| Name (zh / en) | Category (zh / en) | Chinese original | English original |
+|---|---|---|---|
+| 敲打修理法 / Bish-Bash-Bosh Repair | 普通攻击 / Normal Attack | 造成2点物理伤害。 | Deals 2 Physical DMG. |
+| 妙思捕手 / Musecatcher | 元素战技 / Elemental Skill | 造成2点水元素伤害，生成1层敏捷切换。如果手牌中有卡牌具有赋能，则改为造成3点水元素伤害. | Deal 2 Hydro DMG with 1 stack of Agile Switch created. If you have a card with Empowerment in your Hand, deal 3 Hydro DMG instead. |
+| 精密水冷仪 / Precision Hydronic Cooler | 元素爆发 / Elemental Burst | 造成2点水元素伤害，召唤冷静一下鸭。 | Deals 2 Hydro DMG and summons Cool Your Jets Ducky. |
+| 模块式高效运作 / Modular Efficiency Protocol | 被动技能 / Passive Skill | 【被动】我方卡牌被赋予赋能时：如果我方场上存在冷静一下鸭，则使其可用次数+1，否则自身获得1点充能。（每回合1次） | (Passive) When Empowerment is attached to your card: If there is Cool Your Jets Ducky on your side, it gains 1 Usage, otherwise, gains 1 Energy. (Once per Round) |
 
-| Skill id | Cost (playcost) | Element / damage |
+| Skill | Cost | Element / damage |
 |---|---|---|
-| 12161 | 1 Hydro Die + 2 Colorless Dice | Physical 2 |
-| 12162 | 3 Hydro Dice | Hydro 2 (3 when the condition is met) |
-| 12163 | 3 Hydro Dice + 2 Energy | Hydro 2 + summon |
-| 12164 | none | passive |
+| Bish-Bash-Bosh Repair | 1 Hydro Die + 2 Colorless Dice | Physical 2 |
+| Musecatcher | 3 Hydro Dice | Hydro 2 (3 when the condition is met) |
+| Precision Hydronic Cooler | 3 Hydro Dice + 2 Energy | Hydro 2 + summon |
+| Modular Efficiency Protocol | none | passive |
 
 > [!NOTE]
-> The Chinese data original for 12162 ends with an ASCII `.`, while the current code `description` uses `。`; this known verbatim difference is recorded in the Test row below.
+> The Chinese original of Musecatcher ends with an ASCII `.`, while the current code `description` uses `。`; this known verbatim difference is recorded in the Test row below.
 
 ### 1.3 Keyword expansion
 
-| K code / placeholder | Name | Keyword description (source data) | Where it appears |
+| K code | Name | Keyword description | Where it appears |
 |---|---|---|---|
-| `$[K3006]` | Empowerment | no description in the data (null); hand-card status, boolean form (implementation: `HAND_EMPOWERMENT`) | 12162 condition, 12164 trigger |
-| `$[K310]` | Energy | Characters must consume Energy to use Elemental Bursts. After a character uses an Elemental Skill or Normal Attack, they gain 1 Energy. | 12164 gains 1; 12163 costs 2 |
-| `$[K3]` | Usage(s) | Each trigger consumes 1 Usage; when it runs out the card is discarded immediately. | 12164 grants Cool Your Jets Ducky +1 Usage (related) |
-| `$[K102]` | Hydro DMG | Attaches Hydro; can trigger reactions (Vaporize / Electro-Charged / Frozen / Bloom / Lunar-Charged...). | 12162 / 12163 damage (expanded by data substitution) |
-| `$[C170]` | Agile Switch | The next time you perform Switch Character, this switch is considered a Fast Action instead of a Combat Action. (Stackable, no limit.) | 12162 creates 1 stack |
-| `$[C112161]` | Cool Your Jets Ducky | Summon: End Phase: Deal 2 Hydro DMG; Usage(s): 2. | 12163 summons it; 12164 checks it |
+| K3006 | Empowerment | no description text; hand-card status, boolean form (implementation: `HAND_EMPOWERMENT`) | Musecatcher condition, Modular Efficiency Protocol trigger |
+| K310 | Energy | Characters must consume Energy to use Elemental Bursts. After a character uses an Elemental Skill or Normal Attack, they gain 1 Energy. | Modular Efficiency Protocol gains 1; Precision Hydronic Cooler costs 2 |
+| K3 | Usage(s) | Each trigger consumes 1 Usage; when it runs out the card is discarded immediately. | Modular Efficiency Protocol grants Cool Your Jets Ducky +1 Usage |
+| K102 | Hydro DMG | Attaches Hydro; can trigger reactions (Vaporize / Electro-Charged / Frozen / Bloom / Lunar-Charged...). | Musecatcher / Precision Hydronic Cooler damage |
+
+Related entities (by name):
+
+| Name | Description | Where it appears |
+|---|---|---|
+| Agile Switch | The next time you perform Switch Character, this switch is considered a Fast Action instead of a Combat Action. (Stackable, no limit.) | Musecatcher creates 1 stack |
+| Cool Your Jets Ducky | Summon: End Phase: Deal 2 Hydro DMG; Usage(s): 2. | Precision Hydronic Cooler summons it; Modular Efficiency Protocol checks it |
 
 ### 1.4 Related rulebook entries (excerpts)
 
@@ -470,21 +477,21 @@ gi-genius-invokation-definitions = { path = "../definitions", features = ["embed
 
 | Item | Position / operation | In-game result | Our result | Conclusion |
 |---|---|---|---|---|
-| Base data | Open card 1216 | hp=10, maxenergy=2, four skills | `AINO` constants + test `aino_basic_data_matches_in_game_text` | match (verified) |
-| Tags | Open card 1216 | Hydro / Claymore / Nod-Krai | zero-sized tuple `(Hydro, Claymore, NodKrai)` + test | match (verified) |
-| 12161 text | Open the skill | Deals 2 Physical DMG. | `SKILL_12161.description` identical | match (verified) |
-| 12162 text | Open the skill | the data original ends with an ASCII `.` | code uses `。` | **mismatch (punctuation only), pending review** |
-| 12163 text | Open the skill | Deals 2 Hydro DMG and summons Cool Your Jets Ducky. | identical | match (verified) |
-| 12164 text | Open the skill | full passive text | identical | match (verified) |
+| Base data | Open the Aino card | Max HP 10, Max Energy 2, four skills | `AINO` constants + test `aino_basic_data_matches_in_game_text` | match (verified) |
+| Tags | Open the card | Hydro / Claymore / Nod-Krai | zero-sized tuple `(Hydro, Claymore, NodKrai)` + test | match (verified) |
+| Bish-Bash-Bosh Repair text | Open the skill | Deals 2 Physical DMG. | the matching `SkillDef`'s `description` is identical | match (verified) |
+| Musecatcher text | Open the skill | the original ends with an ASCII `.` | code uses `。` | **mismatch (punctuation only), pending review** |
+| Precision Hydronic Cooler text | Open the skill | Deals 2 Hydro DMG and summons Cool Your Jets Ducky. | identical | match (verified) |
+| Modular Efficiency Protocol text | Open the skill | full passive text | identical | match (verified) |
 | Skill kinds | Open the skills | Normal Attack / Elemental Skill / Elemental Burst / Passive | `SkillKind::normal_attack()` / `ElementalSkill` / `ElementalBurst` / `Passive` | match (verified) |
-| 12161 cost | Open the cost | 1 Hydro + 2 Colorless | `SpecificElement(Hydro,1)` + `AnyColor(2)` | match (verified) |
-| 12162 cost | Open the cost | 3 Hydro | `SpecificElement(Hydro,3)` | match (verified) |
-| 12163 cost | Open the cost | 3 Hydro + 2 Energy | `from_dice_and_energy(.., 2)` | match (verified) |
-| 12164 cost | Open the cost | none | `SkillCost::FREE` | match (verified) |
-| 12161 effect | Build `CharacterState::from_def(&AINO)` and let the flow execute the Normal Attack effect body | Deals 2 Physical DMG | `normal_attack_effect()` panics (`todo!`) | **not implemented - pending test** |
-| 12162 effect | Same, Elemental Skill; with and without an Empowered card in hand | 2 Hydro DMG + 1 Agile Switch; 3 with Empowerment | `elemental_skill_effect()` panics | **not implemented - pending test** |
-| 12163 effect | Same, Elemental Burst | 2 Hydro DMG + summon Cool Your Jets Ducky (Usage(s) 2) | `elemental_burst_effect()` panics | **not implemented - pending test** |
-| 12164 effect | Trigger when a hand card gains Empowerment (once per Round) | +1 Usage if Cool Your Jets Ducky exists, otherwise +1 Energy | `passive_effect()` panics | **not implemented - pending test** |
+| Bish-Bash-Bosh Repair cost | Open the cost | 1 Hydro + 2 Colorless | `SpecificElement(Hydro,1)` + `AnyColor(2)` | match (verified) |
+| Musecatcher cost | Open the cost | 3 Hydro | `SpecificElement(Hydro,3)` | match (verified) |
+| Precision Hydronic Cooler cost | Open the cost | 3 Hydro + 2 Energy | `from_dice_and_energy(.., 2)` | match (verified) |
+| Modular Efficiency Protocol cost | Open the cost | none | `SkillCost::FREE` | match (verified) |
+| Bish-Bash-Bosh Repair effect | Build `CharacterState::from_def(&AINO)` and let the flow execute the Normal Attack effect body | Deals 2 Physical DMG | `normal_attack_effect()` panics (`todo!`) | **not implemented - pending test** |
+| Musecatcher effect | Same, Elemental Skill; with and without an Empowered card in hand | 2 Hydro DMG + 1 Agile Switch; 3 with Empowerment | `elemental_skill_effect()` panics | **not implemented - pending test** |
+| Precision Hydronic Cooler effect | Same, Elemental Burst | 2 Hydro DMG + summon Cool Your Jets Ducky (Usage(s) 2) | `elemental_burst_effect()` panics | **not implemented - pending test** |
+| Modular Efficiency Protocol effect | Trigger when a hand card gains Empowerment (once per Round) | +1 Usage if Cool Your Jets Ducky exists, otherwise +1 Energy | `passive_effect()` panics | **not implemented - pending test** |
 | Version sync | engineering | n/a | `GAME_VERSION = 6.2` + test | verified (engineering) |
 | Source embedding | engineering | n/a | `SOURCE` verbatim / dependency parsing / source-table tests | verified (engineering) |
 | Full test suite | `cd new; cargo test --offline -p gi-genius-invokation-cards` | n/a | 11 passed, 0 failed | verified (engineering) |
@@ -493,10 +500,10 @@ gi-genius-invokation-definitions = { path = "../definitions", features = ["embed
 
 1. Build initial states for your and the opponent's active characters with `CharacterState::from_def(&AINO)`.
 2. Build a `DamageEnv` (allowed attachments / reaction rules / registry) and a skill-use context (currently `SkillEffect` is still `fn()` with no context).
-3. Run 12161: expect `damage()` to remove 2 HP; Physical DMG does not attach.
-4. Run 12162: with / without an Empowered card in hand, expect 3 / 2 Hydro DMG and 1 stack of Agile Switch.
-5. Run 12163: expect 2 Hydro DMG + summon Cool Your Jets Ducky (End Phase 2 Hydro DMG, Usage(s) 2).
-6. Run 12164: trigger when a hand card gains Empowerment; +1 Usage if the summon exists, otherwise +1 Energy; a second trigger in the same Round does nothing.
+3. Run Bish-Bash-Bosh Repair: expect `damage()` to remove 2 HP; Physical DMG does not attach.
+4. Run Musecatcher: with / without an Empowered card in hand, expect 3 / 2 Hydro DMG and 1 stack of Agile Switch.
+5. Run Precision Hydronic Cooler: expect 2 Hydro DMG + summon Cool Your Jets Ducky (End Phase 2 Hydro DMG, Usage(s) 2).
+6. Run Modular Efficiency Protocol: trigger when a hand card gains Empowerment; +1 Usage if the summon exists, otherwise +1 Energy; a second trigger in the same Round does nothing.
 
 ## 4. Notes
 

@@ -2,60 +2,70 @@
 
 > [[卡牌研究-芙宁娜|中文]] · English
 
-*Scope: Furina (1211 / 1212), the talent 212111 and the status 112116 "Center of Attention" — **card text + implementation code + playtest record**. Furina as a whole is **not implemented**; the "planned implementation" in §2 is a design draft.*
+*Scope: Furina (Ousia form / Pneuma form), the talent "Hear Me — Let Us Raise the Chalice of Love!" and the status Center of Attention — **card text + implementation code + playtest record**. Furina as a whole is **not implemented**; the "planned implementation" in §2 is a design draft.*
 
 ---
 
 ## 1. Card text
 
-### 1.1 Talent card "Hear Me — Let Us Raise the Chalice of Love!" (212111)
+### 1.1 "Hear Me — Let Us Raise the Chalice of Love!"
 
-`tcgactioncards/hearmeletusraisethechaliceoflove.json` (verbatim data text):
+Verbatim:
 
 > Combat Action: When your active character is Furina, equip this card.
 > After Furina equips this card, immediately use Salon Solitaire once.
 > When Furina, who has this card equipped, uses Salon Solitaire, she will apply Center of Attention to herself. (Normal Attack will trigger different effects depending on state)
 > (You must have Furina in your deck to add this card to your deck.)
 
-- Type: Equipment; tags: Talent / Combat Action; cost: 3 Hydro.
-- `descriptionraw` references `$[S12123]` (not 12112): after equipping, Salon Solitaire may become skill 12123, but the local data has **no standalone definition of 12123**.
-- The same-id status row (`tcgstatuseffects/hearmeletusraisethechaliceoflove.json`, `statustypetext = 角色装备` / character equipment) keeps only the third sentence.
+- Type: Equipment
+- Tags: Talent, Combat Action
+- Cost: 3 Hydro
 
-### 1.2 Status "Center of Attention" (112116)
+- After equipping, Salon Solitaire may become another skill (the "post-equip Salon Solitaire"); the variant's standalone definition is not given separately and is pending confirmation.
 
-`tcgstatuseffects/centerofattention.json` verbatim:
+### 1.2 "Center of Attention"
+
+Verbatim:
 
 > **When the character uses a Normal Attack**: Physical DMG dealt by the character is converted to Hydro DMG. If the character is in the Ousia state, heal all of your characters on standby for 1 HP. If the character is in the Pneuma state, +2 DMG for this instance, but deal 1 Piercing DMG to your character who has taken the least DMG.
 > Usage(s): 1
 
-- `statustypetext = 角色状态` (character status); `countingtype = GCG_TOKEN_LIFE` (usage-type counter).
+- Type: Character Status
+- Usage(s): 1
+- Counting: usage-type counter
 
-### 1.3 Character cards (1211 / 1212)
+### 1.3 Furina (Ousia form / Pneuma form)
 
-| Item | Ousia form (1211) | Pneuma form (White Furina, 1212) |
+| Item | Ousia form | Pneuma form (White Furina) |
 |---|---|---|
-| Card id | 1211 | 1212 (`istransformation: true`) |
-| HP / energy cap | 12 / 2 | 12 / 2 |
+| HP cap | 12 | 12 |
+| Energy cap | 2 | 2 |
 | Tags | Hydro / Sword / Fontaine / Arkhe: Ousia | Hydro / Sword / Fontaine / Arkhe: Pneuma |
-| Normal Attack | 12111 Soloist's Solicitation: deal 2 Physical DMG. Once per Round: if you do not have Seats Sacred and Secular in hand, create it | 12121 Soloist's Solicitation: deal 2 Physical DMG. Once per Round: create Seats Sacred and Secular in hand |
-| Elemental Skill | 12112 Salon Solitaire: in Ousia, summon Salon Members | 12122 Salon Solitaire: in Pneuma, summon Singer of Many Waters |
-| Elemental Burst | 12113 Let the People Rejoice: 2 Hydro DMG, create Universal Revelry | same |
-| Passive | 12115 Arkhe: Seats Sacred and Secular: create Seats Sacred and Secular in hand at battle start | same |
+| Transformation | can transform into the Pneuma form | can transform into the Ousia form |
+| Normal Attack "Soloist's Solicitation" | deal 2 Physical DMG; once per Round: if you do not have "Seats Sacred and Secular" in hand, create it | deal 2 Physical DMG; once per Round: create "Seats Sacred and Secular" in hand |
+| Elemental Skill "Salon Solitaire" | summon "Salon Members" | summon "Singer of Many Waters" |
+| Elemental Burst "Let the People Rejoice" | deal 2 Hydro DMG, create "Universal Revelry" | same |
+| Passive "Arkhe: Seats Sacred and Secular" | create "Seats Sacred and Secular" in hand at battle start | same |
 
-Skill costs: Normal Attack 1 Hydro + 2 unaligned; Elemental Skill 3 Hydro; Elemental Burst 4 Hydro + 2 energy.
+Skill costs:
+
+- Normal Attack "Soloist's Solicitation": 1 Hydro + 2 unaligned
+- Elemental Skill "Salon Solitaire": 3 Hydro
+- Elemental Burst "Let the People Rejoice": 4 Hydro + 2 energy
+- Passive "Arkhe: Seats Sacred and Secular": no cost
 
 ### 1.4 Related event / summons / combat status
 
-| Object | id | Text |
-|---|---|---|
-| Seats Sacred and Secular (event) | 112113 | When in Arkhe: Ousia or Arkhe: Pneuma states, switch Furina's state. If you have Salon Members or Singer of Many Waters on the field, change their state as well. |
-| Salon Members (summon) | 112111 | End Phase: Deal 1 Hydro DMG. If your side has characters with at least 6 HP, deal 1 Piercing DMG to your character who has taken the least DMG, and deal another 1 Hydro DMG. Usage(s): 2 (Can stack. Max 4 stacks) |
-| Singer of Many Waters (summon) | 112112 | End Phase: Heal all your characters for 1 HP. If your side has characters with no more than 5 HP, heal the most injured character for an additional 1 HP. Usage(s): 2 (Can stack. Max 4 stacks) |
-| Universal Revelry (combat status) | 112114 | After your active character takes DMG or is healed: Add 1 stack of Revelry. Duration (Rounds): 2 |
+| Object | Text |
+|---|---|
+| Event "Seats Sacred and Secular" | When in Arkhe: Ousia or Arkhe: Pneuma states, switch Furina's state. If you have Salon Members or Singer of Many Waters on the field, change their state as well. |
+| Summon "Salon Members" | End Phase: Deal 1 Hydro DMG. If your side has characters with at least 6 HP, deal 1 Piercing DMG to your character who has taken the least DMG, and deal another 1 Hydro DMG. Usage(s): 2 (Can stack. Max 4 stacks) |
+| Summon "Singer of Many Waters" | End Phase: Heal all your characters for 1 HP. If your side has characters with no more than 5 HP, heal the most injured character for an additional 1 HP. Usage(s): 2 (Can stack. Max 4 stacks) |
+| Combat status "Universal Revelry" | After your active character takes DMG or is healed: Add 1 stack of Revelry. Duration (Rounds): 2 |
 
-### 1.5 K-code expansion (`generated/data/keywords.json`)
+### 1.5 K-code expansion
 
-| K code | Name | Keyword description (data excerpt) |
+| K code | Name | Keyword description |
 |---|---|---|
 | K1 | Combat Action | After you perform a combat action, the opponent acts next. Playing a card with this rule is a combat action, not a fast action. |
 | K3 | Usage(s) | After this card's effect triggers, consume 1 usage; when usage is depleted, discard this card immediately. |
@@ -573,6 +583,8 @@ pub enum Outcome {
 > [!WARNING]
 > All 11 blocks below are **not implemented and do not compile**; type and function names follow real definitions where possible, and section numbers inside comments refer to the old draft. They are the complete design draft of "how we would write it now".
 
+> Id constants in the code (`FURINA_OUSIA_CARD_ID` etc.) are filled from the card data table; this page writes no concrete numbers (user rule).
+
 #### 2.2.1 Character and tag definitions
 
 ```rust
@@ -590,12 +602,12 @@ use gi_genius_invokation_definitions::tags::character::element::hydro::Hydro;
 use gi_genius_invokation_definitions::tags::character::nation::fontaine::Fontaine;
 use gi_genius_invokation_engine::Nat;
 
-pub const ID_OUSIA: CardId = CardId::new(1211);   // 荒性
-pub const ID_PNEUMA: CardId = CardId::new(1212);  // 芒性（istransformation）
-pub const SKILL_ID_NORMAL: SkillId = SkillId::new(12111);
-pub const SKILL_ID_SKILL: SkillId = SkillId::new(12112);
-pub const SKILL_ID_BURST: SkillId = SkillId::new(12113);
-pub const SKILL_ID_PASSIVE: SkillId = SkillId::new(12115);
+pub const ID_OUSIA: CardId = CardId::new(FURINA_OUSIA_CARD_ID);   // 荒性
+pub const ID_PNEUMA: CardId = CardId::new(FURINA_PNEUMA_CARD_ID);  // 芒性（istransformation）
+pub const SKILL_ID_NORMAL: SkillId = SkillId::new(FURINA_NORMAL_ATTACK_SKILL_ID);
+pub const SKILL_ID_SKILL: SkillId = SkillId::new(FURINA_ELEMENTAL_SKILL_ID);
+pub const SKILL_ID_BURST: SkillId = SkillId::new(FURINA_ELEMENTAL_BURST_SKILL_ID);
+pub const SKILL_ID_PASSIVE: SkillId = SkillId::new(FURINA_PASSIVE_SKILL_ID);
 
 const fn zh(text: &'static str) -> Localized {
     Localized::from_parts(Some(text), None, None, None)
@@ -612,7 +624,7 @@ pub static FURINA_OUSIA: CharacterDef<TagsOusia> = CharacterDef {
     tags: TAGS_OUSIA,
     max_hp: Nat::new(12),
     max_energy: Nat::new(2),
-    skills: &[&SKILL_12111, &SKILL_12112, &SKILL_12113, &SKILL_12115],
+    skills: &[&SKILL_NORMAL_ATTACK, &SKILL_ELEMENTAL_SKILL, &SKILL_ELEMENTAL_BURST, &SKILL_PASSIVE],
 };
 
 pub static FURINA_PNEUMA: CharacterDef<TagsPneuma> = CharacterDef {
@@ -621,7 +633,7 @@ pub static FURINA_PNEUMA: CharacterDef<TagsPneuma> = CharacterDef {
     tags: TAGS_PNEUMA,
     max_hp: Nat::new(12),
     max_energy: Nat::new(2),
-    skills: &[&SKILL_12121, &SKILL_12122, &SKILL_12113, &SKILL_12115],
+    skills: &[&SKILL_PNEUMA_NORMAL_ATTACK, &SKILL_PNEUMA_ELEMENTAL_SKILL, &SKILL_ELEMENTAL_BURST, &SKILL_PASSIVE],
 };
 ```
 
@@ -636,13 +648,13 @@ fn furina_normal_attack_effect() {
 }
 
 fn furina_elemental_skill_effect() {
-    // 按当前形态召唤 112111 / 112112。
+    // 按当前形态召唤「沙龙成员」/「众水的歌者」。
     // 缺：读取当前形态（DefState 没有 FormState 字段）。
     todo!("缺：形态字段 + 召唤走 Step")
 }
 
 fn furina_elemental_burst_effect() {
-    // 造成 2 点水元素伤害，生成出战状态「普世欢腾」112114（持续 2）。
+    // 造成 2 点水元素伤害，生成出战状态「普世欢腾」（持续 2）。
     todo!("缺：SkillEffect 带上下文")
 }
 
@@ -651,7 +663,7 @@ fn furina_passive_effect() {
     todo!("缺：战斗开始时机 / 被动注册")
 }
 
-pub static SKILL_12111: SkillDef = SkillDef {
+pub static SKILL_NORMAL_ATTACK: SkillDef = SkillDef {
     id: SKILL_ID_NORMAL,
     name: zh("独舞之邀"),
     description: zh("造成2点物理伤害。每回合1次：如果手牌中没有圣俗杂座，则生成手牌圣俗杂座。"),
@@ -663,7 +675,7 @@ pub static SKILL_12111: SkillDef = SkillDef {
     effect: furina_normal_attack_effect,
 };
 
-pub static SKILL_12112: SkillDef = SkillDef {
+pub static SKILL_ELEMENTAL_SKILL: SkillDef = SkillDef {
     id: SKILL_ID_SKILL,
     name: zh("孤心沙龙"),
     description: zh("芙宁娜当前处于「始基力：荒性」形态：召唤沙龙成员。"),
@@ -672,7 +684,7 @@ pub static SKILL_12112: SkillDef = SkillDef {
     effect: furina_elemental_skill_effect,
 };
 
-pub static SKILL_12113: SkillDef = SkillDef {
+pub static SKILL_ELEMENTAL_BURST: SkillDef = SkillDef {
     id: SKILL_ID_BURST,
     name: zh("万众狂欢"),
     description: zh("造成2点水元素伤害，生成普世欢腾。"),
@@ -684,7 +696,7 @@ pub static SKILL_12113: SkillDef = SkillDef {
     effect: furina_elemental_burst_effect,
 };
 
-pub static SKILL_12115: SkillDef = SkillDef {
+pub static SKILL_PASSIVE: SkillDef = SkillDef {
     id: SKILL_ID_PASSIVE,
     name: zh("始基力：圣俗杂座"),
     description: zh("【被动】战斗开始时，生成手牌圣俗杂座。"),
@@ -707,7 +719,7 @@ pub static FORM_OUSIA_DEF: FormDef = FormDef {
     // 缺：&'static [&'static TagText] 的静态切片 —— 标签身份是 &TAGS.<字段>，
     //     目前没有「把 (Hydro,Sword,Fontaine,Ousia) 变成指针切片」的现成接口。
     tags: &[],
-    skills: &[&SKILL_12111, &SKILL_12112, &SKILL_12113, &SKILL_12115],
+    skills: &[&SKILL_NORMAL_ATTACK, &SKILL_ELEMENTAL_SKILL, &SKILL_ELEMENTAL_BURST, &SKILL_PASSIVE],
     is_transformation: false,
 };
 
@@ -716,7 +728,7 @@ pub static FORM_PNEUMA_DEF: FormDef = FormDef {
     name: zh("芙宁娜（芒性）"),
     element: Element::Hydro,
     tags: &[],
-    skills: &[&SKILL_12121, &SKILL_12122, &SKILL_12113, &SKILL_12115],
+    skills: &[&SKILL_PNEUMA_NORMAL_ATTACK, &SKILL_PNEUMA_ELEMENTAL_SKILL, &SKILL_ELEMENTAL_BURST, &SKILL_PASSIVE],
     is_transformation: true,
 };
 
@@ -746,7 +758,7 @@ use gi_genius_invokation_definitions::keywords::target::SideScope;
 use gi_genius_invokation_engine::Nat;
 
 /// 圣俗杂座的「逻辑」：(1) 切换芙宁娜的形态；(2) 若场上有沙龙成员 / 众水的歌者，
-/// 把它的卡 id 换成另一种形态的对应召唤物（112111 <-> 112112），可用次数保持不变。
+/// 把它的卡 id 换成另一种形态的对应召唤物（「沙龙成员」<->「众水的歌者」），可用次数保持不变。
 pub fn seats_sacred_and_secular_step() -> Step {
     // 缺：KeywordOp::TransformForm { .. }（形态原语）；
     // 缺：KeywordOp::ReplaceSummonCard { from: CardId, to: CardId }（保留 uses / points）。
@@ -754,7 +766,7 @@ pub fn seats_sacred_and_secular_step() -> Step {
         // 占位：目前只能用「召唤 / 弃置」两步模拟，但会丢掉可用次数与位置。
         KeywordOp::Summon(SummonArgs {
             side: SideScope::Own,
-            card: CardId::new(112111),
+            card: CardId::new(SALON_MEMBERS_CARD_ID),
             uses: Some(Nat::new(2)),
             points: Some(Nat::new(1)),
             effect_kind: Some(SummonEffectKind::Damage),
@@ -768,7 +780,7 @@ pub fn seats_sacred_and_secular_step() -> Step {
 #### 2.2.5 Talent card: play condition + immediate Salon Solitaire
 
 ```rust
-// 设计稿：天赋牌（装备 / 战斗行动 / 天赋）。
+// 设计稿：天赋（装备 / 战斗行动 / 天赋）。
 use gi_genius_invokation_definitions::families::action_card::def::{
     ActionCardDef, PlayCondition, ViewSide,
 };
@@ -777,7 +789,7 @@ use gi_genius_invokation_definitions::state::DefState;
 use gi_genius_invokation_definitions::tags::action_card::common::combat_action::CombatAction;
 use gi_genius_invokation_definitions::tags::action_card::equipment::talent::Talent;
 
-pub const TALENT_ID: CardId = CardId::new(212111);
+pub const TALENT_ID: CardId = CardId::new(TALENT_CARD_ID);
 
 /// 打出条件（D217：在「比较是否付得起」之前调用）。
 fn talent_play_condition(state: &DefState, viewer: ViewSide) -> PlayCondition {
@@ -814,7 +826,7 @@ use gi_genius_invokation_definitions::families::action_card::status::{
     StateForm, StateIdentity, StateText,
 };
 
-pub const CENTER_OF_ATTENTION_CARD: CardId = CardId::new(112116);
+pub const CENTER_OF_ATTENTION_CARD: CardId = CardId::new(CENTER_OF_ATTENTION_CARD_ID);
 
 static CENTER_OF_ATTENTION_TEXT: StateText = StateText {
     name: zh("万众瞩目"),
@@ -919,8 +931,8 @@ use gi_genius_invokation_definitions::keywords::op::{KeywordOp, SummonArgs};
 use gi_genius_invokation_definitions::keywords::target::SideScope;
 use gi_genius_invokation_engine::Nat;
 
-pub const SUMMON_SALON: CardId = CardId::new(112111);  // 沙龙成员
-pub const SUMMON_SINGER: CardId = CardId::new(112112); // 众水的歌者
+pub const SUMMON_SALON: CardId = CardId::new(SALON_MEMBERS_CARD_ID);  // 沙龙成员
+pub const SUMMON_SINGER: CardId = CardId::new(SINGER_OF_MANY_WATERS_CARD_ID); // 众水的歌者
 
 pub fn salon_step(form: ArkheForm) -> Vec<KeywordOp> {
     let (card, kind) = match form {
@@ -1036,18 +1048,18 @@ fn pneuma_branch_deals_two_bonus_and_one_piercing() {
 | No "consume 1 layer" primitive for statuses | Center of Attention cannot decrement / be removed at 0 | #128 |
 | Summon same-name merge takes the maximum + no "replace summon card id" | 2+2=4 stacking and form sync cannot be done | #129 |
 | Equipment triggers cannot reach `DefState` | "Immediately use a skill after equipping" cannot be wired | #130 |
-| Skill 12123 data missing | Whether Salon Solitaire changes id after equipping is unknown | #131 |
+| the post-equip Salon Solitaire variant skill data missing | Whether Salon Solitaire changes id after equipping is unknown | #131 |
 | Tag key vs tagstext inverted | Ousia / Pneuma must be judged by tagstext | #132 |
 
 ## 3. Playtest
 
 ### 3.1 Reproducible position (double lose)
 
-Position: your Furina is in the **Pneuma form (White Furina, 1212)**, has the talent 212111 equipped and Center of Attention attached (usage 1) from Salon Solitaire; your side has only this one character left and its **current HP is 1**; the opponent has only one character left. It is Furina's turn to Normal Attack.
+Position: your Furina is in the **Pneuma form (White Furina)**, has the talent "Hear Me — Let Us Raise the Chalice of Love!" equipped and Center of Attention attached (usage 1) from Salon Solitaire; your side has only this one character left and its **current HP is 1**; the opponent has only one character left. It is Furina's turn to Normal Attack.
 
 Reproduction steps:
 
-1. Play the talent 212111 on Furina (combat action, 3 Hydro) → triggers "immediately use Salon Solitaire once".
+1. Play the talent "Hear Me — Let Us Raise the Chalice of Love!" on Furina (combat action, 3 Hydro) → triggers "immediately use Salon Solitaire once".
 2. Salon Solitaire resolves: summon Singer of Many Waters (Pneuma), and apply Center of Attention to Furina (1 usage).
 3. Remove all your other characters so only the 1-HP Furina remains; the opponent also keeps only one character.
 4. Furina performs a Normal Attack (2 Physical → converted to Hydro by Center of Attention, Pneuma +2 = 4 Hydro DMG).
@@ -1060,13 +1072,13 @@ Expected (by rules + code): after the step completes, the step boundary yields `
 
 | Item | Position / operation | In-game result | Our implementation | Conclusion |
 |---|---|---|---|---|
-| Double lose (core of this page) | White Furina 1212 + talent 212111 + Normal Attack; one character left each side, ours at 1 HP | **pending test** | Passed: `state/terminal.rs :: tests::same_step_enemy_damage_plus_self_damage_ends_in_both_lose` | Both players lose (`BothLose`); pending in-game confirmation |
+| Double lose (core of this page) | White Furina + talent "Hear Me — Let Us Raise the Chalice of Love!" + Normal Attack; one character left each side, ours at 1 HP | **pending test** | Passed: `state/terminal.rs :: tests::same_step_enemy_damage_plus_self_damage_ends_in_both_lose` | Both players lose (`BothLose`); pending in-game confirmation |
 | Physical → Hydro | Normal Attack with Center of Attention (2 Physical) | **pending test** | Passed: `damage.rs :: tests::type_override_turns_physical_into_hydro_and_vaporizes` | Settles by the override type, value unchanged |
 | Pneuma +2 | Normal Attack in Pneuma form | **pending test** | Not implemented (card layer missing) | Test after implementation |
 | Pneuma 1 Piercing DMG | The appended instance in Pneuma form | **pending test** | Not implemented (card layer missing) | Test after implementation |
 | Piercing ignores shields / immunity | 1 Piercing DMG against a shield / immunity | **pending test** | Available (chain skips shields / reductions / immunity for piercing) | Piercing always lands |
 | Usage consumption timing | Whether Center of Attention disappears after the trigger | **pending test** | Not implemented (#128, no "consume 1 layer" primitive) | Consumed on trigger, not at round end |
-| Form and summon form sync | Play Seats Sacred and Secular 112113 | **pending test** | Not implemented (#129) | Character and on-field summons switch together |
+| Form and summon form sync | Play event "Seats Sacred and Secular" | **pending test** | Not implemented (#129) | Character and on-field summons switch together |
 
 ## 4. Notes
 
@@ -1075,7 +1087,7 @@ Expected (by rules + code): after the step completes, the step boundary yields `
 > [!WARNING]
 > These four directly change the double-lose conclusion or the form branches.
 
-1. **Switch the form and the summon form together**: event 112113 requires "if you have Salon Members or Singer of Many Waters on the field, change their state as well"; switching only the character form makes the End Phase effect use wrong numbers.
+1. **Switch the form and the summon form together**: event Seats Sacred and Secular requires "if you have Salon Members or Singer of Many Waters on the field, change their state as well"; switching only the character form makes the End Phase effect use wrong numbers.
 2. **Usage consumption timing**: Center of Attention consumes 1 usage when a Normal Attack triggers it, **not** at round end / action-phase start (the reference implementation's old bug named by D12).
 3. **Piercing ignores shields / reductions / immunity**: if the Pneuma branch's 1 Piercing DMG were absorbed by a shield, "your last character is defeated" would not hold and the double-lose conclusion collapses (K5).
 4. **Tag key vs tagstext inverted**: `furina.json` (Chinese "荒性") carries `GCG_TAG_ARKHE_PNEUMA` while the English tagstext is `Arkhe: Ousia`; map by tagstext (#132).
@@ -1101,7 +1113,7 @@ Expected (by rules + code): after the step completes, the step boundary yields `
 | #128 | No "consume 1 layer" primitive for statuses |
 | #129 | Summon same-name merge does not match card text + no replace-card-id primitive |
 | #130 | Equipment triggers cannot reach `DefState` |
-| #131 | Skill 12123 data missing |
+| #131 | the post-equip Salon Solitaire variant skill data missing |
 | #132 | Tag key vs tagstext inverted |
 
 ### 4.4 Related pages

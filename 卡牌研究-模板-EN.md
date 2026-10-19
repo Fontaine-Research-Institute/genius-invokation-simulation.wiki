@@ -2,11 +2,19 @@
 
 > [[卡牌研究-模板|中文]] · English
 
-*Scope: <Name> (card <id>) - card text (Chinese / English originals + keyword expansion + related rulebook entries), implementation code (real source / planned code + missing work), test records, and notes.*
+*Scope: <Name> - card text (Chinese / English originals + keyword expansion + related rulebook entries), implementation code (real source / planned code + missing work), test records, and notes.*
 
 > [!NOTE]
 > How to use: copy this page, rename it to `卡牌研究-<Name>-EN.md`, fill in the 4 sections, and add a row to section 4 of [[卡牌研究-EN]].
-> Card text is verbatim; code is pasted in full; when unsure write "pending test" instead of inventing.
+
+> [!IMPORTANT]
+> Hard writing rules:
+> 1. No data-file paths or source annotations; write the card-face text itself only.
+> 2. No numeric card ids; use names (talent / status / character / event / summon names).
+> 3. No "talent card" wording in `§1.1`.
+> 4. Type / tags / cost and other metadata: one item per line.
+> 5. When a capability is discussed, paste its real source immediately after; do not pile code at the page end and do not just link.
+> 6. Card text verbatim, code in full; when unsure write "pending test", never invent.
 
 ---
 
@@ -16,11 +24,11 @@
 
 | Item | Chinese | English |
 |---|---|---|
-| Card id | `<id>` (<family>) | `<id>` |
 | Name | <Chinese name> | <English name> |
-| Type / tags | <type; tag originals> | <type; tags> |
-| Values / cost | <hp / maxenergy / playcost> | <same> |
-| Data files | `.cache/genshin-db/cards/ChineseSimplified/...` | `.cache/genshin-db/cards/English/...` |
+| Family | <character / action card / summon / status> | <family> |
+| Type | <type, if any> | <type> |
+| Tags | <tags one by one> | <tags> |
+| Values | <HP / Energy / cost, one per line> | <same> |
 
 ### 1.2 Card text (Chinese / English verbatim)
 
@@ -32,9 +40,15 @@
 
 ### 1.3 Keyword expansion
 
-| K code / placeholder | Name | Keyword description (source data) | Where it appears |
+| K code | Name | Keyword description | Where it appears |
 |---|---|---|---|
-| `$[K..]` / `$[C...]` | <name> | <description> | <where> |
+| K<code> | <name> | <description> | <position> |
+
+Related entities (by name):
+
+| Name | Description | Where it appears |
+|---|---|---|
+| <status / summon / character name> | <description> | <position> |
 
 ### 1.4 Related rulebook entries (excerpts)
 
@@ -44,25 +58,26 @@
 ## 2. Implementation Code
 
 > [!IMPORTANT]
-> Implemented: paste the **full** real source (verbatim, file path, no excerpts, including `use` / constants / tests and other boilerplate).
-> Unimplemented: paste the **planned full code** and mark `[!WARNING] not implemented` at the start of this section, listing what is missing by capability.
+> Implemented: paste the **full** real source (verbatim, file path, no excerpts, including `use` / constants / tests and other boilerplate), and paste it **where the capability is discussed**.
+> Unimplemented: paste the **planned full code**, mark `[!WARNING] not implemented` at the start of this section, and list what is missing by capability.
 
-### 2.1 <file / symbol>
+### 2.1 <capability / file>
 
-File: `new/crates/...` (<N> lines at verification time, verbatim).
-
-```rust
-// Implemented: paste the full file verbatim from the current repository.
-// Unimplemented: paste the planned full code.
-```
-
-### 2.2 Wiring (if any)
+Description: <what this capability is>.
 
 ```rust
-// Parent module declaration / source-table registration / other required wiring
+// Paste the matching real source immediately after the description (or planned code).
 ```
 
-### 2.3 Not implemented & what is missing (required when unimplemented)
+### 2.2 <capability / file>
+
+Description: <what this capability is>.
+
+```rust
+// Paste the matching real source immediately after the description.
+```
+
+### 2.x Not implemented & what is missing (required when unimplemented)
 
 > [!WARNING]
 > Not implemented.

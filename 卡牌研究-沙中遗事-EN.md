@@ -2,7 +2,7 @@
 
 > [[卡牌研究-沙中遗事|中文]] · English
 
-*Scope: card 330012, Lost Legacies in the Sand - card text (Chinese / English originals + keyword expansion + related rulebook entries), implementation code (current real source + missing work), test records, and notes.*
+*Scope: the event card Lost Legacies in the Sand - card text (Chinese / English originals + keyword expansion + related rulebook entries), implementation code (current real source + missing work), test records, and notes.*
 
 ---
 
@@ -10,14 +10,15 @@
 
 ### 1.1 Card data
 
-| Item | Chinese | English |
-|---|---|---|
-| Card id | `330012` (action card, event) | `330012` |
-| Name | 「沙中遗事」 | Lost Legacies in the Sand |
-| Type | 事件牌 (`GCG_CARD_EVENT`) | Event Card |
-| Tags (verbatim) | 秘传 / 不可发现 | Arcane Legend / Undiscoverable |
-| Cost (playcost) | `GCG_COST_LEGEND` x 1 | `GCG_COST_LEGEND` x 1 |
-| Data files | `.cache/genshin-db/cards/ChineseSimplified/tcgactioncards/lostlegaciesinthesand.json` | `.cache/genshin-db/cards/English/tcgactioncards/lostlegaciesinthesand.json` |
+| Item | Content |
+|---|---|
+| Name | Lost Legacies in the Sand |
+| Type | Event card |
+| Tags | Arcane Legend / Undiscoverable |
+| Cost | 1 Arcane Legend cost |
+
+> [!NOTE]
+> Type, tags, and cost are listed one item per row; this section contains only card-face text and essential metadata.
 
 ### 1.2 Card text (Chinese / English verbatim)
 
@@ -43,12 +44,11 @@
 
 ### 1.3 Keyword expansion
 
-| K code / placeholder | Name | Keyword description (source data) | Where it appears |
+| K code | Name | Keyword description | Where it appears |
 |---|---|---|---|
-| `$[K59]` | Select | Choose 1 card from a specific set and activate its effect. | choose one of the two modes |
-| `$[K3002]` | Current Elemental Dice Cost | Cost Increase / Cost Reduction attached to an Action Card changes its current cost; play-time dice-cost reductions do not affect it. | the value compared by mode 1 |
-| `$[K311]` (related) | Arcane Edict | Each player can only use 1 Arcane Legend card per match; an Arcane Legend can only be played while the Edict exists; playing it consumes the chance. | per-match limit |
-| `{SPRITE_PRESET#3007}` | Arcane Legend | Rulebook, Special Terms, Arcane Legend | card tag |
+| K59 | Select | Choose 1 card from a specific set and activate its effect. | choose one of the two modes |
+| K3002 | Current Elemental Dice Cost | Cost Increase / Cost Reduction attached to an Action Card changes its current cost; play-time dice-cost reductions do not affect it. | the value compared by mode 1 |
+| K311 | Arcane Edict | Each player can only use 1 Arcane Legend card per match; an Arcane Legend can only be played while the Edict exists; playing it consumes the chance. | per-match limit |
 
 ### 1.4 Related rulebook entries (excerpts)
 
@@ -73,7 +73,7 @@
 ### 2.1 Status and key conclusions
 
 > [!WARNING]
-> **The 330012 card definition and the choose-one branch are not implemented.** What follows is the landed generic primitives (pile bottom / draw / Arcane bookkeeping).
+> **The card definition and the choose-one branch are not implemented.** What follows is the landed generic primitives (pile bottom / draw / Arcane bookkeeping).
 > Wiring still needs: the card definition, the choose-one branch, and mode 1 target selection - see 2.5.
 
 Mode 2 settlement summary (matching the card text): at step start after playing, the hand size is N = H - 1 (H = hand size before playing; Lost Legacies has left the hand);
@@ -651,7 +651,7 @@ fn play_card_arcane(
 
 | Capability | Status | Missing |
 |---|---|---|
-| 330012 card definition | **not implemented** | `ActionCardDef` (event) + the two-mode `Step`s |
+| Card definition | **not implemented** | `ActionCardDef` (event) + the two-mode `Step`s |
 | "Choose one" branch | **not implemented** | `Step` is a static op list with no choose-one-effect op; decide before building the request, or add a choose-one op |
 | Mode 1: pick the opponent's highest-current-cost hand card | **not implemented** | a "place one hand card at the bottom" keyword op + max-`CurrentCost::total()` selection + tie policy |
 | Mode 2 wiring | primitives exist, **not wired to a card** | compose `PutHandToPileBottom` + `DrawCards(HandAtStepStartPlus(1))` into one step; migrate to `put_bottom_many` (invert order) and clean `HandCosts` / `HandCardStates` |
