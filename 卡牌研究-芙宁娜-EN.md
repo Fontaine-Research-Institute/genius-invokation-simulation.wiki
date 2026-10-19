@@ -2,157 +2,92 @@
 
 > [[卡牌研究-芙宁娜|中文]] · English
 
-*Scope: **one interaction chain** of Furina — the talent 212111 equips → immediately use Salon Solitaire → apply Center of Attention (112116) to herself → a Normal Attack triggers it → Physical converted to Hydro / form branches → usage consumed → **a double lose within the same step**. This is not a per-card implementation walkthrough; implementation gaps are collected in §5 and §7.*
+*Scope: Furina (1211 / 1212), the talent 212111 and the status 112116 "Center of Attention" — **card text + implementation code + playtest record**. Furina as a whole is **not implemented**; the "planned implementation" in §2 is a design draft.*
 
 ---
 
-## 1. Research object and conclusion summary
+## 1. Card text
 
-**Research object**: after the talent "Hear Me — Let Us Raise the Chalice of Love!" (212111) is equipped, how Furina applies Center of Attention (112116) to herself via Salon Solitaire, and how Center of Attention changes the damage type and appends a Piercing DMG instance on a **Normal Attack**, so that both players' last characters can be cleared within the same step.
+### 1.1 Talent card "Hear Me — Let Us Raise the Chalice of Love!" (212111)
 
-**Conclusion summary**:
+`tcgactioncards/hearmeletusraisethechaliceoflove.json` (verbatim data text):
 
-1. One Normal Attack from the Pneuma form (White Furina, 1212) with the talent equipped can, **within the same step**, defeat both the opponent's last character and her own last character; the step-boundary verdict is `Outcome::BothLose` (both players lose, D267 / D268) — **not a draw**, and **not** "whoever settles first wins".
-2. The chain is blocked by six framework gaps (留空.md §二十四 #125–#130): no skill-effect context, no entity→card-id bridge, forms not bound to entities, no "consume 1 layer" primitive, summon same-name merging not matching card text, equipment triggers cannot reach the game state; plus two data gaps (#131 missing skill 12123, #132 tag key vs tagstext inverted).
-3. Only five primitive groups are **already available**: `DamageChainEnv::type_override`, `DamageModifiers` / `AmountOp`, `TargetSelector::LostHpRank`, `StateIdentity` + layers, `Step` / `execute_step_me` (verbatim source in §5.2).
+> Combat Action: When your active character is Furina, equip this card.
+> After Furina equips this card, immediately use Salon Solitaire once.
+> When Furina, who has this card equipped, uses Salon Solitaire, she will apply Center of Attention to herself. (Normal Attack will trigger different effects depending on state)
+> (You must have Furina in your deck to add this card to your deck.)
 
-> [!IMPORTANT]
-> A double lose requires exactly two conditions: **both character zones are emptied within the same step** and the verdict is taken **at the step boundary**. If either is missing, it is just a normal "one side wins / game continues".
+- Type: Equipment; tags: Talent / Combat Action; cost: 3 Hydro.
+- `descriptionraw` references `$[S12123]` (not 12112): after equipping, Salon Solitaire may become skill 12123, but the local data has **no standalone definition of 12123**.
+- The same-id status row (`tcgstatuseffects/hearmeletusraisethechaliceoflove.json`, `statustypetext = 角色装备` / character equipment) keeps only the third sentence.
 
-## 2. Card text and keywords
+### 1.2 Status "Center of Attention" (112116)
 
-### 2.1 Character cards (`tcgcharactercards/furina.json` / `furina-01.json`)
+`tcgstatuseffects/centerofattention.json` verbatim:
+
+> **When the character uses a Normal Attack**: Physical DMG dealt by the character is converted to Hydro DMG. If the character is in the Ousia state, heal all of your characters on standby for 1 HP. If the character is in the Pneuma state, +2 DMG for this instance, but deal 1 Piercing DMG to your character who has taken the least DMG.
+> Usage(s): 1
+
+- `statustypetext = 角色状态` (character status); `countingtype = GCG_TOKEN_LIFE` (usage-type counter).
+
+### 1.3 Character cards (1211 / 1212)
 
 | Item | Ousia form (1211) | Pneuma form (White Furina, 1212) |
 |---|---|---|
 | Card id | 1211 | 1212 (`istransformation: true`) |
 | HP / energy cap | 12 / 2 | 12 / 2 |
 | Tags | Hydro / Sword / Fontaine / Arkhe: Ousia | Hydro / Sword / Fontaine / Arkhe: Pneuma |
-| Normal Attack | Soloist's Solicitation 12111: 2 Physical; once per Round: create Seats Sacred and Secular if absent from hand | Soloist's Solicitation 12121: same, plus "create Seats Sacred and Secular in hand" |
-| Elemental Skill | Salon Solitaire 12112: 3 Hydro; summon Salon Members 112111 | Salon Solitaire 12122: 3 Hydro; summon Singer of Many Waters 112112 |
-| Elemental Burst | Let the People Rejoice 12113: 4 Hydro + 2 energy; 2 Hydro DMG + create Universal Revelry 112114 | same |
-| Passive | Arkhe: Seats Sacred and Secular 12115: create Seats Sacred and Secular in hand at battle start | same |
+| Normal Attack | 12111 Soloist's Solicitation: deal 2 Physical DMG. Once per Round: if you do not have Seats Sacred and Secular in hand, create it | 12121 Soloist's Solicitation: deal 2 Physical DMG. Once per Round: create Seats Sacred and Secular in hand |
+| Elemental Skill | 12112 Salon Solitaire: in Ousia, summon Salon Members | 12122 Salon Solitaire: in Pneuma, summon Singer of Many Waters |
+| Elemental Burst | 12113 Let the People Rejoice: 2 Hydro DMG, create Universal Revelry | same |
+| Passive | 12115 Arkhe: Seats Sacred and Secular: create Seats Sacred and Secular in hand at battle start | same |
 
-### 2.2 Talent card "Hear Me — Let Us Raise the Chalice of Love!" (`tcgactioncards/hearmeletusraisethechaliceoflove.json`, id 212111)
+Skill costs: Normal Attack 1 Hydro + 2 unaligned; Elemental Skill 3 Hydro; Elemental Burst 4 Hydro + 2 energy.
 
-- Equipment / **Talent + Combat Action**; cost 3 Hydro; condition "equip when your active character is Furina".
-- Three key sentences: (1) **after equipping, immediately use Salon Solitaire once**; (2) when Furina with this card **uses Salon Solitaire, apply Center of Attention to herself**; (3) Normal Attacks trigger different effects depending on form.
-- The third sentence of `descriptionraw` references `$[S12123]` (not 12112) — after equipping, Salon Solitaire may become skill 12123; the local data has **no standalone definition of 12123** (#131).
+### 1.4 Related event / summons / combat status
 
-### 2.3 Status "Center of Attention" (`tcgstatuseffects/centerofattention.json`, id 112116)
-
-- Type: Character Status (`statustypetext = 角色状态`), usage 1 (`GCG_TOKEN_LIFE`).
-- Text: "**When the character uses a Normal Attack**: Physical DMG dealt by the character is converted to Hydro DMG. If the character is in the Ousia state, heal all of your characters on standby for 1 HP. If the character is in the Pneuma state, +2 DMG for this instance, but deal 1 Piercing DMG to your character who has taken the least DMG. Usage(s): 1"
-
-### 2.4 Related event / summons / combat status
-
-| Object | id | Key text |
+| Object | id | Text |
 |---|---|---|
-| Seats Sacred and Secular (event) | 112113 | Switch Furina's state between Ousia / Pneuma; **Salon Members / Singer of Many Waters on the field change state as well** |
-| Salon Members (summon) | 112111 | End Phase: 1 Hydro DMG; if a character has HP ≥ 6, deal 1 Piercing DMG to the least-injured ally, then 1 more Hydro DMG; usage 2 (can stack, max 4) |
-| Singer of Many Waters (summon) | 112112 | End Phase: heal all your characters 1 HP; if a character has HP ≤ 5, heal the most injured for another 1 HP; usage 2 (can stack, max 4) |
-| Universal Revelry (combat status) | 112114 | After your active character takes DMG or is healed: add 1 Revelry; duration 2 rounds |
+| Seats Sacred and Secular (event) | 112113 | When in Arkhe: Ousia or Arkhe: Pneuma states, switch Furina's state. If you have Salon Members or Singer of Many Waters on the field, change their state as well. |
+| Salon Members (summon) | 112111 | End Phase: Deal 1 Hydro DMG. If your side has characters with at least 6 HP, deal 1 Piercing DMG to your character who has taken the least DMG, and deal another 1 Hydro DMG. Usage(s): 2 (Can stack. Max 4 stacks) |
+| Singer of Many Waters (summon) | 112112 | End Phase: Heal all your characters for 1 HP. If your side has characters with no more than 5 HP, heal the most injured character for an additional 1 HP. Usage(s): 2 (Can stack. Max 4 stacks) |
+| Universal Revelry (combat status) | 112114 | After your active character takes DMG or is healed: Add 1 stack of Revelry. Duration (Rounds): 2 |
 
-### 2.5 K-code table
+### 1.5 K-code expansion (`generated/data/keywords.json`)
 
-| K code | Name | Relation to this chain |
+| K code | Name | Keyword description (data excerpt) |
 |---|---|---|
-| K1 | Combat Action | The talent card is a combat action |
-| K3 | Usage(s) | Center of Attention: 1; consumed on trigger, removed at 0 |
-| K4 | Duration (Rounds) | Universal Revelry: 2 (not directly relevant to the double lose) |
-| K5 | Piercing DMG | The 1 Piercing DMG appended by the Pneuma form; ignores shields / reductions / immunity |
-| K100 / K102 | Physical DMG / Hydro DMG | Center of Attention converts the Normal Attack's Physical DMG into Hydro DMG |
-| K1029 | Revelry | Counter of Universal Revelry (not spent by this chain) |
-| K1030 | Center of Attention | The core status 112116 |
-| K1031 / K1032 | Salon Members / Singer of Many Waters | The two form summons |
+| K1 | Combat Action | After you perform a combat action, the opponent acts next. Playing a card with this rule is a combat action, not a fast action. |
+| K3 | Usage(s) | After this card's effect triggers, consume 1 usage; when usage is depleted, discard this card immediately. |
+| K4 | Duration (Rounds) | Each End Phase, duration -1; when depleted, discard this card immediately. |
+| K5 | Piercing DMG | Piercing DMG ignores shields / damage reduction / immunity. |
+| K100 | Physical DMG | Physical DMG does not attach elements and does not trigger elemental reactions. |
+| K102 | Hydro DMG | Attaches Hydro and may trigger reactions (Vaporize / Electro-Charged / Frozen / Bloom, etc.). |
+| K1029 | Revelry | Your DMG +1 (including Swirl DMG caused by characters). Usage 1 (stackable, no limit). |
+| K1030 | Center of Attention | When the character uses a Normal Attack: convert Physical DMG to Hydro DMG … Usage(s): 1. (Full text in §1.2) |
+| K1031 | Salon Members | End Phase: deal 1 Hydro DMG … Usage(s): 2 (can stack, max 4). |
+| K1032 | Singer of Many Waters | End Phase: heal all your characters for 1 HP … Usage(s): 2 (can stack, max 4). |
+
+### 1.6 Related rulebook entries
+
+| Entry | Excerpt |
+|---|---|
+| S1.4 Victory | Defeat all of the opponent's character cards to win. |
+| S7.3 Defeat | When a character's HP is reduced to 0, the character is defeated after the skill or effect finishes settling. |
+| S7.4 Avoid Defeat | At that point, the character is not considered defeated. |
+| Special entry Piercing DMG | Piercing DMG ignores shields / damage reduction / immunity. |
+| Special entry Usage(s) | Consume 1 per trigger; discard immediately when depleted. |
+| Special entry Duration (Rounds) | -1 each End Phase; discard when depleted. |
+| Elemental Reactions · Rules | Elemental DMG attaches first, then the reaction is checked, then the reaction effect settles. |
+
+## 2. Implementation code
 
 > [!WARNING]
-> In the data, **the tag key and tagstext are semantically inverted**: `furina.json` (Chinese tagstext "荒性") carries `GCG_TAG_ARKHE_PNEUMA`, while its English tagstext is `Arkhe: Ousia`. The repository defines tags by the official English tagstext (`ousia.rs` = Ousia, `pneuma.rs` = Pneuma); **write cards by tagstext, never guess from the tag key** (#132).
+> **Furina as a whole is not implemented**: `crates/cards/` currently contains only the Aino sample (`cards/character/aino`), whose effect bodies are still `todo!`. §2.1 is **real source from the current repository** (the primitives this chain needs, verbatim); §2.2 is the **planned complete implementation (design draft, does not compile, not implemented)**; §2.3 lists what is missing.
 
-## 3. Step-by-step settlement chain (core)
+### 2.1 Available primitives (real source)
 
-### 3.1 Prerequisite: what I have after equipping the talent
-
-| Moment | State |
-|---|---|
-| Before playing the talent | Furina is on the field; the talent is in hand; Center of Attention does not exist |
-| Play the talent (combat action, 3 Hydro) | Equipment enters that character's equipment slot (talent slot); **immediately use Salon Solitaire once** |
-| After Salon Solitaire resolves | Summon 112111 or 112112 depending on the current form; because this card is equipped, **apply Center of Attention to Furina** (1 layer = usage 1) |
-| Afterwards | Every Normal Attack triggers Center of Attention until the first trigger consumes it |
-
-### 3.2 Step sequence of one Normal Attack
-
-| Step | What happens | Result / basis |
-|---|---|---|
-| S1 | Declare a Normal Attack (Soloist's Solicitation), pay the cost, enter skill settlement | The skill effect body is a placeholder (#125); this chain follows the card text |
-| S2 | "When the character uses a Normal Attack" triggers Center of Attention (status exists, usage 1) | K3 / K1030 |
-| S3 | **Type conversion**: this Normal Attack's Physical DMG → Hydro DMG | `DamageChainEnv::type_override` (§5.2.1) |
-| S4 | Damage-chain settlement on the opponent's active character: immunity → bonus → multiplication → shields → reductions → HP loss | 结算顺序.md §三 "dealing damage" row |
-| S5a | **Ousia branch**: heal all your **standby characters** for 1 HP | `KeywordOp::Heal` + `TargetSelector::Standby(SideScope::Own)` |
-| S5b | **Pneuma branch**: **+2** DMG for this instance; then deal **1 Piercing DMG** to **the ally who has taken the least damage** | `AmountOp::add_before_mul(2)`; `TargetSelector::LostHpRank{ order: Least }` (§5.2.3) |
-| S6 | HP reaching 0 ≠ immediate defeat: defeat cleanup happens **after settlement completes** (S7.3) | 结算顺序.md §三 "HP reduced to 0" row |
-| S7 | The Pneuma branch's 1 Piercing DMG settles on your character: **piercing ignores shields / reductions / immunity** | K5 / rulebook special entry "Piercing DMG" |
-| S8 | That character's HP reaches 0 and also enters defeat cleanup | S7.3 |
-| S9 | Center of Attention **consumes 1 usage** → 0 → removed immediately | K3 / D12; no "consume 1 layer" primitive (#128) |
-| S10 | The whole step finishes (**a step is atomic**, D204) | — |
-| S11 | **Step boundary** terminal verdict: both character zones are empty | `state::terminal` → `Outcome::BothLose` (D267 / D268) |
-| S12 | Only one side empty: `MeWins` / `OppWins`; neither: `Ongoing` | S1.4 / S7.7 |
-
-### 3.3 How the double lose is judged at the step boundary
-
-- Timing: **after the step completes** (not after each HP loss); the function is the read-only `state::terminal` and does not advance settlement.
-- Criterion: **whether a character zone is empty** (a character counts as removed only after defeat cleanup), not "the number of characters with HP > 0"; during the avoid-defeat window a character at 0 HP is still in the zone → `Ongoing` (S7.4).
-- Verdict: one side empty → that side loses; both empty → `BothLose` (**both players lose**, not a draw); neither → continue (then check the round limit).
-- Regression test: `crates/definitions/src/state/terminal.rs :: tests::same_step_enemy_damage_plus_self_damage_ends_in_both_lose` — exactly this chain's instance.
-
-> [!IMPORTANT]
-> This chain needs **no dedicated double-lose branch**: it is the natural result of "atomic step + step-boundary verdict". Any implementation that judges defeat early inside the damage loop, or "first defeat wins", gets the conclusion wrong.
-
-## 4. Basis
-
-| Basis | Content | Role in this chain |
-|---|---|---|
-| Rulebook S1.4 Victory | Defeat all of the opponent's character cards to win | One side emptied → win/loss |
-| Rulebook S7.3 Defeat | After HP reaches 0, the character is defeated only **after the skill or effect finishes settling** | S6/S8: HP loss ≠ immediate defeat |
-| Rulebook S7.4 Avoid Defeat | Inside the avoid-defeat window the character "is not considered defeated" | Step-boundary criterion uses zones, not HP |
-| Special entry Piercing DMG | Ignores shields / reductions / immunity | The Pneuma 1 Piercing DMG always lands |
-| Special entry Usage(s) | -1 per trigger, discarded immediately at 0 | S9 |
-| Special entry Elemental Attachment / Reactions | Hydro DMG attaches and may trigger a reaction | S3 feeds the reaction check after conversion |
-| `结算顺序.md` §一 | Current player first; source-class order: character → equipment/status → combat status → summon → support; within a class by entry order | Dispatch order within the same timing |
-| `结算顺序.md` §二 | Insert-style settlement (not a stack); insertion does not reorder the parent, sub-settlement returns to the insertion point | Insertion positions for S4–S7 |
-| `结算顺序.md` §三 insertion table | Dealing damage: "when damaged" modifiers first (shield offset → reduction subtraction, piercing skips both) then HP loss; after HP loss "after damaged"; attachment → reaction; HP 0 → interrupt → avoid defeat → continue from cursor after healing; summon/create at the step's position | Maps row by row to S3–S9 |
-| D204 | A step is the atomic settlement unit; no early termination inside a step | S10 / S11 |
-| D267 / D268 | Both sides wiped within one step = both lose (user ruling) | S11 conclusion |
-| D12 | Usage decrements **per trigger** (not at round start) | S9 |
-| D164 / D167 | Damage attaches elements and the reaction check is unified at the damage entry | S3 |
-| D185 / D186 | Timing keys are defined by the family; effects register function pointers and only order, never execute | Trigger/dispatch model |
-| D193 / D194 | Avoid-defeat is separate from defeat itself | S7.4 window |
-| 留空.md §二十四 | #125–#132: framework / data gaps exposed by this chain | §5, §7 |
-
-> [!NOTE]
-> The ordering authority is `结算顺序.md` (its header calls itself the single authoritative ordering note); rulebook > that note > code ordering constants. If playtesting later contradicts an insertion point cited here, update that note first and then the code.
-
-## 5. Correspondence with the framework
-
-### 5.1 Capability table
-
-| Chain capability | Existing primitive / function | File | Status |
-|---|---|---|---|
-| Damage type conversion (Physical → Hydro) | `DamageChainEnv::type_override` / `with_type_override` / `effective_type` | `families/character/damage_chain/chain.rs` | **Available** (the keyword damage path does not pass an override; only callers that call `damage_with_chain` directly can) |
-| +2 DMG for this instance | `DamageModifiers` / `AmountOp::add_before_mul` / `MulMode` / `Rounding` | `damage_chain/bonus.rs` | **Available** |
-| The ally who has taken the least damage | `TargetSelector::LostHpRank` + `LostHpOrder::Least` | `keywords/target.rs` | **Available** (actual max HP − current HP; defeated characters skipped; D230 three-level tie-break) |
-| Status identity + usage | `StateIdentity` / `StateText` / `StateForm` / `StateList` | `families/action_card/status/state.rs` | **Partial**: layering / queries exist, "**consume 1 layer**" does not (#128) |
-| Step composition | `Step` / `execute_step_me` | `keywords/step.rs` | **Available** |
-| Skill effect body into the chain | `SkillEffect = fn()` | `families/character/skill.rs` | **Missing** (#125) |
-| Active character is Furina | — | `state/player.rs` (`CharacterSlot` has no card id) | **Missing** (#126) |
-| Current form | `FormState` | `families/character/form.rs` | **Partial**: not bound to the character entity (#127) |
-| Summon form sync | `summon_with_triggers` (merge takes the maximum) | `families/summon/zones/mod.rs` | **Missing**: no "replace card id, keep usage" primitive (#129) |
-| Immediately use a skill after equipping | `equip_with_triggers` | `families/character/zones/equipment.rs` | **Missing**: equipment triggers cannot reach DefState (#130) |
-| Double-lose verdict | `Outcome::BothLose` | `state/terminal.rs` | **Available** |
-
-### 5.2 Real source (primitives used in §5.1)
-
-#### 5.2.1 Damage type conversion
+#### 2.1.1 Damage type conversion (Physical → Hydro)
 
 **`DamageChainEnv`** — `crates/definitions/src/families/character/damage_chain/chain.rs`
 
@@ -206,9 +141,9 @@ pub struct DamageChainEnv<'a> {
     }
 ```
 
-#### 5.2.2 Damage bonus
+#### 2.1.2 Damage bonus (+2)
 
-**`AmountOp` / `MulMode` / `Rounding` / `DamageModifiers`** — `crates/definitions/src/families/character/damage_chain/bonus.rs`
+**`MulMode` / `Rounding` / `AmountOp` / `DamageModifiers`** — `crates/definitions/src/families/character/damage_chain/bonus.rs`
 
 ```rust
 /// 乘法怎么算（分工计划 §4.4.5）。
@@ -280,9 +215,9 @@ pub struct DamageModifiers<'a> {
 }
 ```
 
-#### 5.2.3 The least-injured target
+#### 2.1.3 The least-injured target
 
-**`TargetSelector`** — `crates/definitions/src/keywords/target.rs` (whole enum, including the `LostHpRank` variant)
+**`TargetSelector`** — `crates/definitions/src/keywords/target.rs` (whole enum, including `LostHpRank`)
 
 ```rust
 /// **目标选择器**（关键字函数的参数）。
@@ -422,9 +357,9 @@ pub enum LostHpOrder {
 }
 ```
 
-#### 5.2.4 Status identity + usage
+#### 2.1.4 Status identity and layers (usage)
 
-**`StateIdentity` / `StateText` / `StateForm` / `StateList`** — `crates/definitions/src/families/action_card/status/state.rs`
+**`StateIdentity`** — `crates/definitions/src/families/action_card/status/state.rs`
 
 ```rust
 /// 状态身份（D95/D96/D110）：具体状态模块定义自己的零大小类型 + 一份静态实例；
@@ -435,14 +370,10 @@ pub enum LostHpOrder {
 pub trait StateIdentity: 'static + std::fmt::Debug {
     /// 状态的静态定义数据（4 语名字 + 描述；只有一份，不拷贝）。
     fn text(&self) -> &'static StateText;
-```
 
-```rust
     /// 这个状态是布尔值还是必须带层数。
     fn form(&self) -> StateForm;
-```
 
-```rust
     /// **身份地址** = 指向该身份**定义数据**的指针（D57 / D58 口径）。
     ///
     /// 为什么不用 `&dyn StateIdentity` 的地址：零大小（ZST）静态实例**没有独立地址**
@@ -455,9 +386,7 @@ pub trait StateIdentity: 'static + std::fmt::Debug {
     fn identity_address(&self) -> *const () {
         self.text() as *const StateText as *const ()
     }
-```
 
-```rust
     /// 状态的可读名字（调试 / 日志用；**不参与身份判断**）。
     ///
     /// 默认从 StateText 取中文原文；状态模块想换语言自己覆盖。
@@ -470,6 +399,8 @@ pub trait StateIdentity: 'static + std::fmt::Debug {
     }
 }
 ```
+
+**`StateText` / `StateForm` / `StateList` / `StateEntry` / `layers`** — same file
 
 ```rust
 /// 状态的静态定义数据（D110）：**与 TagText 同构** —— 4 语名字 + 4 语描述。
@@ -504,7 +435,33 @@ pub struct StateList {
 }
 ```
 
-#### 5.2.5 Step composition
+```rust
+/// 公共状态列表里的一条：**列表里有它 = 这个位置有这个状态**。
+///
+/// - layers = None：布尔类（不额外存 bool）；
+/// - layers = Some(n)：层数类。
+#[derive(Clone, Copy)]
+pub struct StateEntry {
+    /// 状态身份（类型化静态实例指针，D95/D96）。
+    pub state: &'static dyn StateIdentity,
+    /// 位置（上层解释：牌库里 = 从顶往下数的序号）。
+    pub pos: Nat,
+    /// 层数（布尔类为 None；层数类为 Some）。
+    pub layers: Option<Nat>,
+}
+```
+
+```rust
+    /// 某个位置这个状态的层数：不存在 -> None；存在 -> Some(layers)（布尔类为 Some(None)）。
+    pub fn layers(&self, pos: Nat, state: &'static dyn StateIdentity) -> Option<Option<Nat>> {
+        self.entries
+            .iter()
+            .find(|entry| entry.pos == pos && same_state_identity(entry.state, state))
+            .map(|entry| entry.layers)
+    }
+```
+
+#### 2.1.5 Step composition
 
 **`Step` / `execute_step_me`** — `crates/definitions/src/keywords/step.rs`
 
@@ -527,7 +484,7 @@ pub fn execute_step_me(state: &DefState, step: &Step, env: &EffectEnv<'_>) -> St
 }
 ```
 
-#### 5.2.6 Damage arguments
+#### 2.1.6 Damage arguments
 
 **`DamageArgs` / `with_modifiers`** — `crates/definitions/src/keywords/op.rs`
 
@@ -563,7 +520,7 @@ pub struct DamageArgs {
     }
 ```
 
-#### 5.2.7 Terminal verdict
+#### 2.1.7 Terminal verdict (double lose)
 
 **`Outcome`** — `crates/definitions/src/state/terminal.rs`
 
@@ -590,7 +547,7 @@ pub enum Outcome {
 }
 ```
 
-#### 5.2.8 Summon merging (the carrier of form sync)
+#### 2.1.8 Summon merging (the carrier of form sync)
 
 **`summon_with_triggers`** — `crates/definitions/src/families/summon/zones/mod.rs`
 
@@ -611,12 +568,12 @@ pub enum Outcome {
     // ...（其余实现从略；见 crates/definitions/src/families/summon/zones/mod.rs）
 ```
 
-### 5.3 Design drafts (not implemented; preserved code material)
+### 2.2 Planned implementation (complete code, not implemented)
 
 > [!WARNING]
-> Everything below is **not implemented and does not compile**; type and function names follow real definitions where possible, and section numbers inside comments refer to the old draft. These are sketches of "how we would write it now", not the basis of this page's conclusions.
+> All 11 blocks below are **not implemented and do not compile**; type and function names follow real definitions where possible, and section numbers inside comments refer to the old draft. They are the complete design draft of "how we would write it now".
 
-#### 5.3.1 Character and tag definitions
+#### 2.2.1 Character and tag definitions
 
 ```rust
 // 设计稿：crates/cards/src/cards/character/furina/mod.rs（未创建）
@@ -668,7 +625,7 @@ pub static FURINA_PNEUMA: CharacterDef<TagsPneuma> = CharacterDef {
 };
 ```
 
-#### 5.3.2 The four skills (effect bodies are placeholders)
+#### 2.2.2 The four skills (effect bodies are placeholders)
 
 ```rust
 // 设计稿：技能定义（SkillEffect 目前是 fn()，D162；效果体只能 todo!）
@@ -737,7 +694,7 @@ pub static SKILL_12115: SkillDef = SkillDef {
 };
 ```
 
-#### 5.3.3 Form definitions
+#### 2.2.3 Form definitions
 
 ```rust
 // 设计稿：form.rs 的 FormDef 需要 &'static [&'static TagText] 指针切片（D67）。
@@ -776,7 +733,7 @@ pub fn toggle_form(current: FormState) -> FormState {
 }
 ```
 
-#### 5.3.4 Event "Seats Sacred and Secular": switch form + summon form
+#### 2.2.4 Event "Seats Sacred and Secular": switch form + summon form
 
 ```rust
 // 设计稿：事件牌效果体。Step/KeywordOp 是真实类型；但「切形态」「替换召唤物卡 id」
@@ -808,7 +765,7 @@ pub fn seats_sacred_and_secular_step() -> Step {
 }
 ```
 
-#### 5.3.5 Talent card: play condition + immediate Salon Solitaire
+#### 2.2.5 Talent card: play condition + immediate Salon Solitaire
 
 ```rust
 // 设计稿：天赋牌（装备 / 战斗行动 / 天赋）。
@@ -848,7 +805,7 @@ pub static TALENT: ActionCardDef<(Talent, CombatAction)> = ActionCardDef::new(
 );
 ```
 
-#### 5.3.6 Center of Attention status identity
+#### 2.2.6 Center of Attention status identity
 
 ```rust
 // 设计稿：状态身份（与 satiated.rs / damage_chain/statuses.rs 同款写法）。
@@ -878,7 +835,7 @@ impl StateIdentity for CenterOfAttention {
 pub static CENTER_OF_ATTENTION: CenterOfAttention = CenterOfAttention(&CENTER_OF_ATTENTION_TEXT);
 ```
 
-#### 5.3.7 Normal Attack triggers Center of Attention (+2 / heal standby / piercing to the least injured)
+#### 2.2.7 Normal Attack triggers Center of Attention (+2 / heal standby / piercing to the least injured)
 
 ```rust
 // 设计稿：普通攻击触发（「角色进行普通攻击时」）。
@@ -953,7 +910,7 @@ pub fn normal_attack_with_center_of_attention(
 }
 ```
 
-#### 5.3.8 Salon Solitaire summons by form
+#### 2.2.8 Salon Solitaire summons by form
 
 ```rust
 // 设计稿：战技效果（召唤物卡 id 按形态分派）。
@@ -981,7 +938,7 @@ pub fn salon_step(form: ArkheForm) -> Vec<KeywordOp> {
 }
 ```
 
-#### 5.3.9 Summon definitions
+#### 2.2.9 Summon definitions
 
 ```rust
 // 设计稿：召唤物定义（SummonDef；结束阶段执行动作仍待接入）。
@@ -1009,7 +966,7 @@ pub static SINGER_OF_MANY_WATERS: SummonDef<()> = SummonDef::new(
 );
 ```
 
-#### 5.3.10 Future SkillContext (the signature proposed by #125)
+#### 2.2.10 Future SkillContext (the signature proposed by #125)
 
 ```rust
 // 设计稿：这是 §4 建议的 SkillEffect 新签名（当前 SkillDef::effect 是 fn()，D162）。
@@ -1031,7 +988,7 @@ pub fn use_skill_with_context(context: &SkillContext<'_>) {
 }
 ```
 
-#### 5.3.11 Test examples
+#### 2.2.11 Test examples
 
 ```rust
 // 设计稿：卡牌测试将放在 crates/cards/src/cards/character/furina/mod.rs 的 tests 里，
@@ -1069,52 +1026,91 @@ fn pneuma_branch_deals_two_bonus_and_one_piercing() {
 }
 ```
 
-## 6. Disagreements and pitfalls
+### 2.3 What is still missing before landing (capability list)
+
+| Gap | Impact | 留空 id |
+|---|---|---|
+| No skill-effect context (`SkillEffect = fn()`, D162) | The four skill effect bodies cannot be written | #125 |
+| Entity → card-id mapping missing (`CharacterSlot` has no card id) | The talent condition "active character is Furina" cannot be written | #126 |
+| `FormState` is not bound to the character entity | Form branches cannot read "current form" | #127 |
+| No "consume 1 layer" primitive for statuses | Center of Attention cannot decrement / be removed at 0 | #128 |
+| Summon same-name merge takes the maximum + no "replace summon card id" | 2+2=4 stacking and form sync cannot be done | #129 |
+| Equipment triggers cannot reach `DefState` | "Immediately use a skill after equipping" cannot be wired | #130 |
+| Skill 12123 data missing | Whether Salon Solitaire changes id after equipping is unknown | #131 |
+| Tag key vs tagstext inverted | Ousia / Pneuma must be judged by tagstext | #132 |
+
+## 3. Playtest
+
+### 3.1 Reproducible position (double lose)
+
+Position: your Furina is in the **Pneuma form (White Furina, 1212)**, has the talent 212111 equipped and Center of Attention attached (usage 1) from Salon Solitaire; your side has only this one character left and its **current HP is 1**; the opponent has only one character left. It is Furina's turn to Normal Attack.
+
+Reproduction steps:
+
+1. Play the talent 212111 on Furina (combat action, 3 Hydro) → triggers "immediately use Salon Solitaire once".
+2. Salon Solitaire resolves: summon Singer of Many Waters (Pneuma), and apply Center of Attention to Furina (1 usage).
+3. Remove all your other characters so only the 1-HP Furina remains; the opponent also keeps only one character.
+4. Furina performs a Normal Attack (2 Physical → converted to Hydro by Center of Attention, Pneuma +2 = 4 Hydro DMG).
+5. Within the same settlement, Center of Attention appends "1 Piercing DMG to your character who has taken the least DMG" → hits the 1-HP Furina.
+6. Observe: the opponent's last character is defeated by 4 Hydro DMG; your Furina is defeated by 1 Piercing DMG — both character zones become empty within the same step.
+
+Expected (by rules + code): after the step completes, the step boundary yields `Outcome::BothLose` (both players lose, D267 / D268); not a draw, and not "whoever settles first wins".
+
+### 3.2 Playtest record
+
+| Item | Position / operation | In-game result | Our implementation | Conclusion |
+|---|---|---|---|---|
+| Double lose (core of this page) | White Furina 1212 + talent 212111 + Normal Attack; one character left each side, ours at 1 HP | **pending test** | Passed: `state/terminal.rs :: tests::same_step_enemy_damage_plus_self_damage_ends_in_both_lose` | Both players lose (`BothLose`); pending in-game confirmation |
+| Physical → Hydro | Normal Attack with Center of Attention (2 Physical) | **pending test** | Passed: `damage.rs :: tests::type_override_turns_physical_into_hydro_and_vaporizes` | Settles by the override type, value unchanged |
+| Pneuma +2 | Normal Attack in Pneuma form | **pending test** | Not implemented (card layer missing) | Test after implementation |
+| Pneuma 1 Piercing DMG | The appended instance in Pneuma form | **pending test** | Not implemented (card layer missing) | Test after implementation |
+| Piercing ignores shields / immunity | 1 Piercing DMG against a shield / immunity | **pending test** | Available (chain skips shields / reductions / immunity for piercing) | Piercing always lands |
+| Usage consumption timing | Whether Center of Attention disappears after the trigger | **pending test** | Not implemented (#128, no "consume 1 layer" primitive) | Consumed on trigger, not at round end |
+| Form and summon form sync | Play Seats Sacred and Secular 112113 | **pending test** | Not implemented (#129) | Character and on-field summons switch together |
+
+## 4. Notes
+
+### 4.1 Pitfalls
 
 > [!WARNING]
-> Each item below directly changes this chain's conclusion; items 1–4 are the easiest to get wrong in an implementation.
+> These four directly change the double-lose conclusion or the form branches.
 
-1. **Switch the form and the summon form together** (event 112113): switching only the character form and forgetting Salon Members / Singer of Many Waters on the field makes the End Phase effect use the wrong form's numbers.
-2. **Usage consumption timing**: Center of Attention consumes 1 usage when a Normal Attack triggers it; **not** at round end / action-phase start (the reference implementation's old bug called out by D12).
+1. **Switch the form and the summon form together**: event 112113 requires "if you have Salon Members or Singer of Many Waters on the field, change their state as well"; switching only the character form makes the End Phase effect use wrong numbers.
+2. **Usage consumption timing**: Center of Attention consumes 1 usage when a Normal Attack triggers it, **not** at round end / action-phase start (the reference implementation's old bug named by D12).
 3. **Piercing ignores shields / reductions / immunity**: if the Pneuma branch's 1 Piercing DMG were absorbed by a shield, "your last character is defeated" would not hold and the double-lose conclusion collapses (K5).
-4. **Do not judge defeat early inside the damage loop**: no early termination inside a step, verdict only at the step boundary (D204 / D267); an early `return` makes the side that settles first win.
-5. **The "+2" is a modifier of this instance**: it goes through `DamageArgs.modifiers` as an `AmountOp`; do not model it as a global "your DMG +2" status (that is Universal Revelry / Revelry).
-6. **Tag key vs tagstext are inverted**: map Ousia / Pneuma by tagstext, or branches S5a / S5b flip entirely (#132).
-7. **The talent's "immediately use Salon Solitaire once" is not an extra skill**: it is one extra use; whether it pays costs and whether it triggers "before / after skill use" is unspecified (§7.2).
-8. **12123 and 12112 are not the same skill id**: if equipping replaces the skill list, do not attach "apply Center of Attention" to the base 12112 (#131).
-9. **A double lose is not a draw**: `BothLose` = both players lose; the round limit (S7.7) also makes both lose, but the trigger conditions differ — do not merge them.
+4. **Tag key vs tagstext inverted**: `furina.json` (Chinese "荒性") carries `GCG_TAG_ARKHE_PNEUMA` while the English tagstext is `Arkhe: Ousia`; map by tagstext (#132).
 
-## 7. Pending tests
+### 4.2 Related D-numbers
 
-### 7.1 Framework gaps (留空.md §二十四 #125–#132)
-
-| No. | Gap | Impact on this chain |
+| D no. | Content | Relation to this page |
 |---|---|---|
-| #125 | `SkillEffect` has no context (`fn()`, D162) | S1–S5 skill effect bodies cannot be written |
-| #126 | Entity → card-id mapping missing (`CharacterSlot` has no card id) | The talent condition "active character is Furina" cannot be written |
-| #127 | `FormState` is not bound to the character entity | S5a / S5b form branches cannot read "current form" |
-| #128 | No "consume 1 layer" primitive for statuses | S9 cannot be implemented (only layering / queries) |
-| #129 | Summon same-name merge takes the maximum (card text wants 2+2=4); no "replace summon card id" primitive | Both form summons and stacking semantics are limited |
-| #130 | Equipment triggers cannot reach `DefState` | "Immediately use Salon Solitaire after equipping" cannot be wired |
-| #131 | Skill 12123 data missing | Whether Salon Solitaire changes skill id after equipping is unknown |
-| #132 | Data tag key vs tagstext are inverted | Ousia / Pneuma must be judged by tagstext |
+| D204 | A step is the atomic settlement unit; no early termination inside a step | The double lose is judged only at the step boundary |
+| D267 / D268 | Both sides wiped within one step = both lose | The core conclusion of this page |
+| D12 | Usage decrements per trigger | Center of Attention consumption timing |
+| D164 / D167 | Damage attaches elements and the reaction check is unified at the damage entry | Reaction check after Physical → Hydro |
+| D185 / D186 | Timing keys are defined by the family; effects register function pointers | Trigger / dispatch model |
+| D193 / D194 | Avoid-defeat is separate from defeat | The step-boundary criterion uses zones |
 
-### 7.2 Card text / rules to be confirmed
+### 4.3 留空.md §二十四 (framework gaps for the Furina implementation)
 
-- **Whether the talent's "immediately use Salon Solitaire once" pays 3 Hydro**, and whether it triggers "before / after skill use": neither the rulebook nor the card text says; to be tested.
-- **Whether the talent only applies to "the Furina who has this card equipped"**: the card says "Furina, who has this card equipped"; when equipment can move between characters or have multiple instances, judge by equipment entity.
-- **Is Center of Attention a character status or a character-equipment state**: the data says `statustypetext = 角色状态` while the talent's matching status is `角色装备`; this page models it as a character status (D201: no third status type).
-- **Spending Revelry from Universal Revelry (112114)** is outside this chain and left for a later study.
+| No. | Gap |
+|---|---|
+| #125 | `SkillEffect` has no context (`fn()`, D162) |
+| #126 | Entity → card-id mapping missing |
+| #127 | `FormState` is not bound to the character entity |
+| #128 | No "consume 1 layer" primitive for statuses |
+| #129 | Summon same-name merge does not match card text + no replace-card-id primitive |
+| #130 | Equipment triggers cannot reach `DefState` |
+| #131 | Skill 12123 data missing |
+| #132 | Tag key vs tagstext inverted |
 
-### 7.3 Existing related tests
+### 4.4 Related pages
 
-| Test | File | Relation to this chain |
-|---|---|---|
-| `same_step_enemy_damage_plus_self_damage_ends_in_both_lose` | `state/terminal.rs` | **Directly pins the S10–S12 double-lose conclusion** |
-| `type_override_turns_physical_into_hydro_and_vaporizes` | `families/character/damage.rs` | S3 type conversion + reaction check |
-| `summon_stack_limit_clamps_uses` | `keywords/keyword.rs` | Current stacking-cap behavior behind #129 |
-| `stack_cap_clamps_layered_character_status` | `keywords/keyword.rs` | Reusable for Center of Attention's layer cap |
-| `transform_switches_name_element_tags_and_skills` | `families/character/form.rs` | Form switching (#127) |
+| Page | Relation |
+|---|---|
+| [[定义层-Character-EN]] / [[定义层-Character|中文]] | Character family, damage chain, real source of skill_flow |
+| [[定义层-Summon-Enemy-Status-EN]] / [[定义层-Summon-Enemy-Status|中文]] | Status identities / summon zone |
+| [[定义层-Action-Card-EN]] / [[定义层-Action-Card|中文]] | Playing and placing the talent card as equipment |
 
 ---
 Last verified: 2026-10-19 (code: `crates/definitions/src/state/terminal.rs`, `crates/definitions/src/families/character/damage_chain/chain.rs`, `crates/definitions/src/keywords/target.rs`)

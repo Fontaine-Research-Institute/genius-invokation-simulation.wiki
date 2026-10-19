@@ -1,123 +1,107 @@
-# Card Research - <Entry Name>
+# Card Research - <Name>
 
 > [[卡牌研究-模板|中文]] · English
 
-*Scope: settlement order and interaction-chain research for <Entry Name> (card <id> / keyword combination): step-by-step sequence, basis, framework mapping (real source), disputes, and pending tests.*
+*Scope: <Name> (card <id>) - card text (Chinese / English originals + keyword expansion + related rulebook entries), implementation code (real source / planned code + missing work), test records, and notes.*
 
 > [!NOTE]
-> How to use: copy this page, rename it to `卡牌研究-<EntryName>-EN.md`, fill in the 7 sections below, and add a row to [[卡牌研究-EN]].
-> Writing requirements are in [[卡牌研究-EN]] section 2; when unsure, write "pending test" instead of inventing.
+> How to use: copy this page, rename it to `卡牌研究-<Name>-EN.md`, fill in the 4 sections, and add a row to section 4 of [[卡牌研究-EN]].
+> Card text is verbatim; code is pasted in full; when unsure write "pending test" instead of inventing.
 
 ---
 
-## 1. Research Target
+## 1. Card Text
 
-| Item | Content |
+### 1.1 Card data
+
+| Item | Chinese | English |
+|---|---|---|
+| Card id | `<id>` (<family>) | `<id>` |
+| Name | <Chinese name> | <English name> |
+| Type / tags | <type; tag originals> | <type; tags> |
+| Values / cost | <hp / maxenergy / playcost> | <same> |
+| Data files | `.cache/genshin-db/cards/ChineseSimplified/...` | `.cache/genshin-db/cards/English/...` |
+
+### 1.2 Card text (Chinese / English verbatim)
+
+> Chinese original:
+> <paste line by line>
+
+> English original:
+> <paste line by line>
+
+### 1.3 Keyword expansion
+
+| K code / placeholder | Name | Keyword description (source data) | Where it appears |
+|---|---|---|---|
+| `$[K..]` / `$[C...]` | <name> | <description> | <where> |
+
+### 1.4 Related rulebook entries (excerpts)
+
+> Rulebook, <item>:
+> <quote>
+
+## 2. Implementation Code
+
+> [!IMPORTANT]
+> Implemented: paste the **full** real source (verbatim, file path, no excerpts, including `use` / constants / tests and other boilerplate).
+> Unimplemented: paste the **planned full code** and mark `[!WARNING] not implemented` at the start of this section, listing what is missing by capability.
+
+### 2.1 <file / symbol>
+
+File: `new/crates/...` (<N> lines at verification time, verbatim).
+
+```rust
+// Implemented: paste the full file verbatim from the current repository.
+// Unimplemented: paste the planned full code.
+```
+
+### 2.2 Wiring (if any)
+
+```rust
+// Parent module declaration / source-table registration / other required wiring
+```
+
+### 2.3 Not implemented & what is missing (required when unimplemented)
+
+> [!WARNING]
+> Not implemented.
+
+| Capability | Status | Missing |
+|---|---|---|
+| <capability> | not implemented / partial | <specific interface / data> |
+
+## 3. Tests
+
+| Item | Position / operation | In-game result | Our result | Conclusion |
+|---|---|---|---|---|
+| <item> | <concrete position + reproducible operation> | <measured / pending test> | <our result / test name> | match / mismatch / pending test |
+
+**Reproducible verification steps**:
+
+1. <step 1: build the position, perform the operation, observe the result>
+2. <step 2>
+
+## 4. Notes
+
+### 4.1 Pitfalls
+
+| Pitfall | Detail |
 |---|---|
-| Card id / entry | `<id>` (family id region) |
-| Name | <name> |
-| Type / tags | <event / support / equipment / character / summon / status; tags> |
-| Interaction chain studied | <one sentence, e.g. "place at bottom -> draw", "Talent -> effect -> Normal Attack -> double-negative chain"> |
-| Why it matters | <rulebook silence / implementation gap / frequently asked order point> |
-| Data / code basis | card data file; `结算顺序.md`; decision-log D numbers |
+| <pitfall> | <wrong spelling -> why wrong -> correct spelling> |
 
-## 2. Card Text
+### 4.2 Related D numbers
 
-> Card text (verbatim):
-> <paste every line of the card description here>
+| No. | Conclusion |
+|---|---|
+| D<number> | <conclusion> |
 
-| Mode / paragraph | Content | Affected side | Branches / edges |
-|---|---|---|---|
-| <mode 1> | <text> | <you / opponent> | <count / target / edges> |
-| <mode 2> | <text> | <you / opponent> | <count / target / edges> |
+### 4.3 Related pages
 
-| Key marker | Meaning | Basis |
-|---|---|---|
-| `$[K..]` / tag / cost | <meaning> | `keywords.json` K code / rulebook item |
-
-## 3. Step-by-Step Settlement Sequence
-
-Common lead-in (before the effect resolves):
-
-| No. | Action | Order basis |
-|---|---|---|
-| S1 | <pre-check> | <rulebook / keyword / D number> |
-| S2 | <payment / leaving hand> | <basis> |
-| ... | ... | ... |
-
-Effect body / the interaction chain itself:
-
-| No. | Action | Detail / order | Edges |
-|---|---|---|---|
-| 1 | <first action> | <count timing / order / who goes first> | <empty set / cap / tie> |
-| 2 | <second action> | <count timing / order / who goes first> | <empty set / cap / tie> |
-
-> [!IMPORTANT]
-> Multi-step effects must state two things: **when counts are computed** and **the order basis for multiple cards** (e.g. D273: later-acquired higher).
-> Bottom-placement effects must also state which primitive they map to (true append to the bottom / insert at the top of the bottom region; see section 5).
-
-## 4. Basis
-
-| Topic | Quote / conclusion | Source |
-|---|---|---|
-| Rulebook, <item> | <quote> | `tcgdetailedrules_2lang.json` <file / section> |
-| Keyword K<code> | <quote> | `generated/data/keywords.json` |
-| Decision D<number> | <conclusion / user's words> | `决策日志.md` |
-
-Mapping to `结算顺序.md`:
-
-| This page's step | `结算顺序.md` entry | Relationship |
-|---|---|---|
-| <step> | Section 1 same-timing order / Section 2 insertion-based settlement / Section 3 common insertion points | <why it applies / does not apply> |
-
-## 5. Framework Mapping (real source)
-
-> [!IMPORTANT]
-> Every item needs: `file:symbol` + status (exists / missing) + **real source block** (signature + doc comment + function body when needed).
-> Source must match the current repository verbatim; re-paste when the interface changes. Tables are only an index.
-
-| Capability | Status | Location |
-|---|---|---|
-| <capability 1> | exists / missing | `<file>:<symbol>` |
-| <capability 2> | exists / missing | `<file>:<symbol>` |
-
-### 5.1 <capability 1>
-
-`<file>:<symbol>`:
-
-```rust
-// Paste verbatim from the current repository: signature + doc comment (function body when needed).
-```
-
-### 5.2 <capability 2>
-
-`<file>:<symbol>`:
-
-```rust
-// Paste verbatim from the current repository.
-```
-
-### 5.x Gap list
-
-| Priority | Gap | Impact |
-|---|---|---|
-| P0 | <missing> | <why it blocks> |
-| P1 | <missing> | <impact> |
-
-## 6. Disputes
-
-| No. | Dispute | Rulebook / data | This page's handling |
-|---|---|---|---|
-| C1 | <dispute> | <what is written / not written> | <how handled / pending test> |
-
-## 7. Pending Tests
-
-| No. | Item | Current handling | Waiting for |
-|---|---|---|---|
-| T1 | <item> | <temporary handling> | <in-game test / rulebook update / data> |
+| Page | Content |
+|---|---|
+| [[卡牌研究-EN]] | column index and writing requirements |
 
 ---
 
-Last verified: YYYY-MM-DD (code: `new/crates/definitions/src/<path>:<symbol>`)
-
-> 若本页引用官方卡图：图片下方必须原样写 `图片来源：米哈游《原神》官方素材，版权归 miHoYo / HoYoverse 所有。<br>Image source: official Genshin Impact artwork by HoYoverse. All rights belong to miHoYo / HoYoverse.`（见仓库 `ASSETS.md` §三），并在 `assets/SOURCES.md` 登记。
+Last verified: YYYY-MM-DD (code: `new/crates/...:<symbol>`)

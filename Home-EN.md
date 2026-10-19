@@ -143,7 +143,7 @@ python tools/run-compute.py --list
 | Page | Content |
 |---|---|
 | [[卡牌研究]] | Column overview, template, index of studied cards |
-| [[实现示例-爱诺]] | Aino: full code plus line-by-line rationale |
+| [[卡牌研究-爱诺]] | Aino: full code plus line-by-line rationale |
 | [[卡牌研究-芙宁娜]] | Furina: talent, Center of Attention, form switching (design study, not implemented) |
 | [[卡牌研究-模板]] | Template for new card research pages |
 
