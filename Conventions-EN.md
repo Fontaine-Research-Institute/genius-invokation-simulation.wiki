@@ -167,4 +167,317 @@
 
 ---
 
+## 13. Real Source Excerpts (matching the sections above)
+
+**Tag type (section 1)**
+
+`new/crates/definitions/src/tags/action_card/support/location.rs:8-10`
+
+```rust
+/// 「场地」：支援牌中的场地牌。
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Location;
+```
+
+**Tag data entry `data()` (sections 1 / 2)**
+
+`new/crates/definitions/src/tags/action_card/support/location.rs:12-15`
+
+```rust
+/// 本标签的静态文本（D67：数据唯一一份在 generated::TAGS；这里只给字段引用，不写字面量）。
+pub fn data() -> &'static crate::generated::TagText {
+    &crate::generated::TAGS.location
+}
+```
+
+**State identity trait (section 1)**
+
+`new/crates/definitions/src/families/action_card/status/state.rs:43-78`
+
+```rust
+/// 状态身份（D95/D96/D110）：具体状态模块定义自己的零大小类型 + 一份静态实例；
+/// 运行期身份 = 指向那份实例的指针；静态定义数据 = 它给出的 StateText（名字 + 描述）。
+///
+/// 谁定义状态谁给类型；使用处 import 那个模块、拿到静态实例后交给 StateList 的操作。
+/// 本层**只解释身份 + 形态**，不解释减费 / 赋能等具体语义（D108）。
+pub trait StateIdentity: 'static + std::fmt::Debug {
+    /// 状态的静态定义数据（4 语名字 + 描述；只有一份，不拷贝）。
+    fn text(&self) -> &'static StateText;
+
+    /// 这个状态是布尔值还是必须带层数。
+    fn form(&self) -> StateForm;
+
+    /// **身份地址** = 指向该身份**定义数据**的指针（D57 / D58 口径）。
+    ///
+    /// 为什么不用 `&dyn StateIdentity` 的地址：零大小（ZST）静态实例**没有独立地址**
+    /// （本仓库实测 rustc 1.98.1 下不同 ZST 静态实例地址相同），直接比 `&dyn` 会把
+    /// 不同身份判成同一身份。所以身份一律取「它指向的那份数据」的地址。
+    ///
+    /// 默认实现 = [`StateIdentity::text`] 返回的那份 `StateText` 的地址：本仓库每个身份
+    /// 都有唯一一份文本数据；将来有独立定义数据（如 `&'static StatusDef`）的实现可以覆盖，
+    /// 返回定义本身的地址（同样唯一）。
+    fn identity_address(&self) -> *const () {
+        self.text() as *const StateText as *const ()
+    }
+
+    /// 状态的可读名字（调试 / 日志用；**不参与身份判断**）。
+    ///
+    /// 默认从 StateText 取中文原文；状态模块想换语言自己覆盖。
+    fn name(&self) -> &'static str {
+        self.text()
+            .name
+            .get(crate::generated::Lang::ZhCn)
+            .text()
+            .unwrap_or("")
+    }
+}
+```
+
+**Identity address `identity_address()` (section 1)**
+
+`new/crates/definitions/src/families/action_card/status/state.rs:55-66`
+
+```rust
+    /// **身份地址** = 指向该身份**定义数据**的指针（D57 / D58 口径）。
+    ///
+    /// 为什么不用 `&dyn StateIdentity` 的地址：零大小（ZST）静态实例**没有独立地址**
+    /// （本仓库实测 rustc 1.98.1 下不同 ZST 静态实例地址相同），直接比 `&dyn` 会把
+    /// 不同身份判成同一身份。所以身份一律取「它指向的那份数据」的地址。
+    ///
+    /// 默认实现 = [`StateIdentity::text`] 返回的那份 `StateText` 的地址：本仓库每个身份
+    /// 都有唯一一份文本数据；将来有独立定义数据（如 `&'static StatusDef`）的实现可以覆盖，
+    /// 返回定义本身的地址（同样唯一）。
+    fn identity_address(&self) -> *const () {
+        self.text() as *const StateText as *const ()
+    }
+```
+
+**Shared arithmetic macro (sections 4 / 5 / 6)**
+
+`new/crates/engine/src/nat.rs:426-435`
+
+```rust
+/// 加法宏（**两族共用**，语义由类型决定，见 [`NatArith`]；D155）。
+///
+/// - `nadd!(Nat::MAX, Nat::new(1))` -> `Nat::MAX`（饱和，不 panic）；
+/// - `nadd!(ExactNat::MAX, ExactNat::new(1))` -> panic（精确族不允许饱和）。
+#[macro_export]
+macro_rules! nadd {
+    ($a:expr, $b:expr) => {
+        $crate::nat::NatArith::nat_add($a, $b)
+    };
+}
+```
+
+**Fraction construction (section 4)**
+
+`new/crates/engine/src/prob.rs:77-86`
+
+```rust
+    /// 构造 `num / den`（**不约分**；需要规范化时用加 / 乘 / 除的结果）。
+    ///
+    /// **分母为 0 -> panic**（与引擎除法一致：除零是逻辑错误，不是饱和业务）。
+    pub const fn new(num: ExactNat128, den: ExactNat128) -> Fraction {
+        assert!(
+            den.get() != 0,
+            "除零：分数分母为 0（与引擎除法一致，这是逻辑错误）"
+        );
+        Fraction { num, den }
+    }
+```
+
+**Step `Step` (section 7)**
+
+`new/crates/definitions/src/keywords/step.rs:44-48`
+
+```rust
+/// **一步**：一组关键字操作（数据；顺序 = 显示 / 执行顺序）。
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Step {
+    ops: Vec<KeywordOp>,
+}
+```
+
+**Trigger entry `Trigger` (section 8)**
+
+`new/crates/definitions/src/timeline/trigger.rs:44-67`
+
+```rust
+/// 一条**触发登记项**（纯数据；`K` / `E` 都是 `Copy` 时整体 `Copy`）。
+///
+/// 字段与依据：
+/// - `timing`：时机键（家族定义）；
+/// - `owner`：这条触发挂在哪个实体上（「谁」）；
+/// - `source_kind`：结算顺序第 2 条的来源类别；
+/// - `entry`：进场先后（结算顺序第 3 条）；
+/// - `condition`：条件函数指针（D186）；
+/// - `effect`：执行函数指针（D186；派发只把它放进有序列表，不执行）。
+#[derive(Clone, Copy, Debug)]
+pub struct Trigger<K, E = Effect> {
+    /// 时机键（由牌族 / 类型定义）。
+    pub timing: K,
+    /// 这条触发挂在谁身上（实体号；派发结果原样带回）。
+    pub owner: EntityId,
+    /// 来源类别（结算顺序第 2 条）。
+    pub source_kind: EffectSource,
+    /// 进场先后（结算顺序第 3 条；由区域在登记时给出）。
+    pub entry: Nat,
+    /// 条件函数指针（D186）。
+    pub condition: Condition,
+    /// 执行函数指针（D186）。
+    pub effect: E,
+}
+```
+
+**Record entry `Record<T>` (section 9)**
+
+`new/crates/definitions/src/records/mod.rs:34-41`
+
+```rust
+/// 一条记录：**属于哪一步** + 任意内容（内容类型由使用方定义）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Record<T> {
+    /// 步号（0 起；由写入方给）。
+    pub step: Nat,
+    /// 记录内容（类型由写入方定义）。
+    pub content: T,
+}
+```
+
+**Record write `Recorder::push` (section 9)**
+
+`new/crates/definitions/src/records/mod.rs:88-91`
+
+```rust
+    /// **唯一写入入口**：把一条内容记到某一步。
+    pub fn push(&mut self, step: Nat, content: T) {
+        self.entries.push(Record::new(step, content));
+    }
+```
+
+**Cost component `CostComponent` (sections 2 / 5)**
+
+`new/crates/definitions/src/resources/dice/mod.rs:157-168`
+
+```rust
+/// 花费 / 消耗的一位（D168：只有三类，枚举顺序 = 加费/减费优先级）。
+///
+/// 骰子模块只提供底层能力：can_afford（可能就行）与 pay（确定性扣减），**不做支付策略**（D147）。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CostComponent {
+    /// ① 指定元素骰：n 个**同一种指定元素**（只能是一种，不传多元素列表）。
+    SpecificElement(Element, Nat),
+    /// ② 相同元素骰：n 个**同色**（颜色在支付时再定）。
+    SameColor(Nat),
+    /// ③ 任意元素骰：n 个任意颜色。
+    AnyColor(Nat),
+}
+```
+
+**Keyword function `cause_damage` (section 8)**
+
+`new/crates/definitions/src/keywords/keyword.rs:241-292`
+
+```rust
+/// **造成伤害**：对选择器解析出的每个角色走伤修链（加伤 -> 护盾 -> 减伤 -> 扣血 / 附着 / 反应）。
+///
+/// 每次伤害都派发「生命值变动」待执行（不执行，步末统一做，D204）。
+pub fn cause_damage(state: &DefState, env: &EffectEnv<'_>, args: &DamageArgs) -> KeywordResult {
+    let targets = resolve(state, args.targets, &env.resolve_context());
+    let candidates = character_targets(state, &targets);
+    fan_out(state, env, candidates, args.pick, |current, side, target| {
+        let target_state = character_state(current, side, target)?;
+        let player = player_of(current, side);
+        // 乘算 / 除算修饰随参数进来（卡面「此次伤害翻倍」等）；默认 NONE。
+        let chain_env = DamageChainEnv::new(player.combat_status(), &target_state.states)
+            .with_modifiers(args.modifiers);
+        let chained = damage_with_chain(
+            &target_state,
+            env.subject(),
+            target,
+            args.amount,
+            args.ty,
+            &ChainDamageEnv {
+                damage: &env.damage,
+                chain: &chain_env,
+                bonus: DamageBonus {
+                    increases: env.increases,
+                    mastery: env.mastery,
+                    reaction_bonus: Nat::ZERO,
+                    reacted: false,
+                },
+                context: env.effect_context,
+                triggers: env.character_triggers(side),
+            },
+        );
+        let next = with_character(current, side, target, chained.outcome.state);
+        let mut pending = PendingSet::new();
+        for item in chained.pending {
+            push_pending(
+                &mut pending,
+                side,
+                FlowPending::Character {
+                    character: target,
+                    pending: item,
+                },
+            );
+        }
+        // R4：伤害路径判出的反应不在这里执行（D204 步内不插）；记成反应子结算，
+        // 由步执行器在步边界插入执行（做完回到原步骤）。
+        let mut reactions = Vec::new();
+        if let Some(hit) = chained.reaction {
+            reactions.push(ReactionRequest::new(hit, env.viewer(), side, false));
+        }
+        Some((next, pending, reactions))
+    })
+}
+```
+
+**Settlement order constant (section 11)**
+
+`new/crates/definitions/src/rules/ops/order.rs:29-36`
+
+```rust
+/// 同一牌手内、不同来源类别的结算顺序（规则书第 2 条）。
+pub const SOURCE_ORDER: [EffectSource; 5] = [
+    EffectSource::CharacterCard,
+    EffectSource::CharacterEquipmentOrStatus,
+    EffectSource::CombatStatus,
+    EffectSource::Summon,
+    EffectSource::Support,
+];
+```
+
+**Order predicate `resolves_before` (section 11)**
+
+`new/crates/definitions/src/rules/ops/order.rs:38-59`
+
+```rust
+/// 同一时间点、同一牌手内：first 是否先于 second 结算（规则书第 2 条）。
+///
+/// 同一类别 -> false（同类按进场先后，规则书第 3 条，见 same_source_uses_entry_order）。
+pub fn resolves_before(first: EffectSource, second: EffectSource) -> bool {
+    // 同一类别不比先后（同类按进场先后，规则书第 3 条）。
+    if first == second {
+        return false;
+    }
+    let mut seen_first = false;
+    for source in SOURCE_ORDER {
+        if source == first {
+            if seen_first {
+                return false;
+            }
+            seen_first = true;
+        }
+        if source == second {
+            return seen_first;
+        }
+    }
+    false
+}
+```
+
+
+---
+
 Last reviewed: 2026-10-19 (code: `new/crates/definitions/src/keywords/step.rs:Step`)

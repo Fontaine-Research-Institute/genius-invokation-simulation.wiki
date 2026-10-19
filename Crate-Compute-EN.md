@@ -54,6 +54,111 @@ For each case the script actually runs: `cargo run --offline --release -p gi-gen
 
 **CI**: `workflow_dispatch` inputs `name` (optional; empty = all configured computations) and `timeout-minutes` (default 30). `discover` scans with `--configs` and emits a JSON array; `compute` is a matrix with one runner per computation and `fail-fast: false`; artifacts are `compute-output-<compute-name>` (stdout / stderr / exit-code files). Adding a computation does not require workflow changes.
 
+### 3.1 Real Source Excerpts (verbatim from the current repository)
+
+**Sample compute entry `main.rs`**
+
+`new/crates/compute/src/bin/ftk_state_count/main.rs:1-43`
+
+```rust
+//! 示例计算：`ftk_state_count`（D231 - D236 的样板）。
+//!
+//! 只演示「一个计算 = 一个文件夹 + 可放多个 rs + 多组用例」的写法，**不做真实计算**，
+//! 只往 stdout 打一行 JSON。真实计算把这里换成自己的算法即可。
+//!
+//! 参数约定：run-compute.py **不接受计算参数**；一个计算要跑哪些参数组合，
+//! 写在同目录 compute.json 的 cases 里，每条用例的 cmd 由脚本拼在
+//! `cargo run ... --` 之后传进来。这里演示读 `--samples <数>`；
+//! 环境变量 FTK_STATE_COUNT_SAMPLES 只在没有 `--samples` 时兜底（便于手工调试）。
+//!
+//! 输出约定：结果写 stdout（一行 JSON，方便 CI 直接当 artifact）；
+//! 进度 / 日志写 stderr，别污染 stdout。
+//!
+//! 答案约定（D236）：正确答案只放文件，配置里用 expected_file 指向它；
+//! run-compute.py 会解析 stdout 并与答案文件的 JSON 深度比较。
+
+mod helper;
+
+fn main() {
+    let samples = samples_arg().unwrap_or_else(default_samples);
+    let states = helper::count_states(samples);
+    println!("{{\"compute\":\"ftk_state_count\",\"samples\":{samples},\"states\":{states}}}");
+}
+
+/// 解析 `--samples <数>`；参数来自 compute.json 用例的 cmd（脚本不解释语义）。
+fn samples_arg() -> Option<u64> {
+    let mut args = std::env::args().skip(1);
+    while let Some(flag) = args.next() {
+        if flag == "--samples" {
+            return args.next().and_then(|value| value.trim().parse::<u64>().ok());
+        }
+    }
+    None
+}
+
+/// 没有命令行参数时的兜底：读环境变量，再兜到默认值。
+fn default_samples() -> u64 {
+    std::env::var("FTK_STATE_COUNT_SAMPLES")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<u64>().ok())
+        .unwrap_or(helper::DEFAULT_SAMPLES)
+}
+
+```
+
+**Submodule `helper.rs`**
+
+`new/crates/compute/src/bin/ftk_state_count/helper.rs:1-18`
+
+```rust
+//! `ftk_state_count` 的子模块：演示「同一个计算文件夹里可以放多个 rs」。
+//!
+//! main.rs 里写 `mod helper;` 就能用这里的函数；路径是
+//! crates/compute/src/bin/ftk_state_count/helper.rs。
+//!
+//! 这里放的是占位「算」法：不真算，只按样本数折算一个可复现的计数。
+
+/// 默认采样数（环境变量 FTK_STATE_COUNT_SAMPLES 未设置时使用）。
+pub const DEFAULT_SAMPLES: u64 = 1_000_000;
+
+/// 占位「状态计数」：每 4 次采样折算 1 个状态，仅用于演示输出格式。
+///
+/// 真实计算应在这里实现自己的算法；参数从环境变量 / 文件读，
+/// 不要从命令行读（脚本不会传）。
+pub fn count_states(samples: u64) -> u64 {
+    samples / 4
+}
+
+```
+
+**Case configuration `compute.json`**
+
+`new/crates/compute/src/bin/ftk_state_count/compute.json:1-20`
+
+```json
+{
+  "cases": [
+    {
+      "name": "默认",
+      "cmd": [],
+      "expected_file": "expected/default.json"
+    },
+    {
+      "name": "大样本",
+      "cmd": ["--samples", "4000000"],
+      "expected_file": "expected/big.json"
+    },
+    {
+      "name": "只跑（无正确答案）",
+      "cmd": ["--samples", "1234"]
+    }
+  ],
+  "timeout_minutes": 10
+}
+
+```
+
+
 ## 4. Invariants and Prohibitions
 
 > [!IMPORTANT]

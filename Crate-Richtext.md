@@ -53,6 +53,134 @@
 > [!NOTE]
 > definitions 侧只 `pub use` 本 crate 的解析器（`generated::text`），不留第二份（D75 / D76）；渲染在 `definitions/src/generated/text/render.rs`。
 
+### 3.1 真实源码（逐字摘自当前仓库）
+
+**片段 `Segment`**
+
+`new/crates/richtext/src/parse.rs:80-112`
+
+```rust
+/// 解析后的一段（渲染器只吃这些，不再看原文）。
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Segment {
+    /// 普通文本。
+    Text(String),
+    /// `<color=#RRGGBBAA>`：颜色开始（色值原样，含 #）。**唯一的 any 匹配点**。
+    ColorStart(String),
+    /// `</color>`：颜色结束。
+    ColorEnd,
+    /// `$[K53]` / `$[K54|s1]`：关键字（K 码 + 变体后缀，变体是固定允许集）。
+    Keyword {
+        /// K 码（数值；这是参数不是 any：不同 K 码取不同名字）。
+        ///
+        /// 本 crate 不认识关键字表，所以这里只是裸数值；definitions 侧再映射。
+        code: u32,
+        /// `|s1` 这类变体后缀（去掉竖线后原样保留；渲染时由 definitions 侧忽略，按同一 K 码取名字）。
+        variant: Option<String>,
+    },
+    /// `$[C114181]`：卡牌名引用（C 号；参数不是 any）。
+    Card(u32),
+    /// `$[A1418]`：角色名引用（A 号）。
+    Character(u32),
+    /// `$[S14181]`：技能名引用（S 号）。
+    Skill(u32),
+    /// `$[D__KEY__…]`：伤害/元素占位。
+    Damage(DamageKey),
+    /// `$[G16121]`：运行期数值变量；结构认识，但没有静态值可填（渲染时原样保留）。
+    Variable(String),
+    /// `${[GCG_TOKEN_SHIELD]}`：运行期 token 数值；同上，原样保留。
+    TokenValue(String),
+    /// `{SPRITE_PRESET#3503}`：图标（预设名按**固定允许集**精确匹配）。
+    Icon(String),
+}
+```
+
+**伤害占位 `DamageKey`**
+
+`new/crates/richtext/src/parse.rs:58-67`
+
+```rust
+/// `$[D__KEY__…]` 占位符的三种形态。
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DamageKey {
+    /// `$[D__KEY__ELEMENT]`：伤害元素（由渲染上下文给）。
+    Element,
+    /// `$[D__KEY__DAMAGE]`：基础伤害值。
+    Damage,
+    /// `$[D__KEY__DAMAGE_n]`：第 n 个伤害值（n 从 1 起，由渲染上下文给）。
+    Numbered(u32),
+}
+```
+
+**any 匹配点 `AnyMatch`**
+
+`new/crates/richtext/src/parse.rs:24-35`
+
+```rust
+/// D65 any 白名单里的匹配点。
+///
+/// 只有「中间那段取任何值都**不影响最终文本结果**」的类别才允许进来；
+/// 每新增一项都要在这里写清证明。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum AnyMatch {
+    /// `<color=#RRGGBBAA>` 里的颜色值。
+    ///
+    /// 证明：颜色只影响显示样式；渲染阶段按分工计划 §4.4.16 规则 1 **删除颜色标签**，
+    /// 所以颜色值取什么都不会改变渲染后的文本。
+    ColorDigits,
+}
+```
+
+**any 白名单与固定允许集常量**
+
+`new/crates/richtext/src/parse.rs:37-47`
+
+```rust
+/// D65：允许「中间任意」的匹配点**白名单**（目前只有颜色值）。
+///
+/// - **内容**：`<color=#RRGGBBAA>` 里的颜色值（`AnyMatch::ColorDigits`）。这是**唯一**
+///   经证明「中间取任何值都不影响最终文本结果」的类别；其余（图标预设名 / 关键字变体 /
+///   token 名 / 各类数字参数）一律**固定匹配**（D66）。
+/// - **依据**：D65 / D66；全量解析测试会断言：解析结果里出现的 any 匹配点都在本表内，
+///   且 any 出现次数 = 颜色片段数。
+/// - **未登记即失败**：解析器没有 any 兜底分支，白名单外的中间值直接返回 ParseError。
+/// - **维护**：将来数据变化要增删 any 类别时，**只改这份清单**（以及 `AnyMatch` 的证明），
+///   不改解析逻辑。
+pub const ALLOWED_ANY_MATCHES: [AnyMatch; 1] = [AnyMatch::ColorDigits];
+```
+
+**解析错误 `ParseError`**
+
+`new/crates/richtext/src/parse.rs:155-164`
+
+```rust
+/// 解析失败的**位置与卡住的内容**（D63：失败必须能逐条打印出来）。
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ParseError {
+    /// 出错处的**字节**下标（0 起）。
+    pub position: usize,
+    /// 卡住的内容（从出错处起的原文片段，最多 24 个字符）。
+    pub found: String,
+    /// 这里期望什么（人读的说明）。
+    pub expected: &'static str,
+}
+```
+
+**解析入口 `parse`**
+
+`new/crates/richtext/src/parse.rs:195-201`
+
+```rust
+/// 解析整段原文：原始标记 → 片段序列。
+///
+/// **严格（D63）**：任何未识别的内容都返回 ParseError，不兜底、不当普通文本吞掉。
+/// 解析器保证把整段原文消化完（片段拼回去等于原文）。
+pub fn parse(raw: &str) -> Result<Vec<Segment>, ParseError> {
+    Parser { text: raw, pos: 0 }.parse_all()
+}
+```
+
+
 ## 4. 不变量与禁止
 
 > [!IMPORTANT]

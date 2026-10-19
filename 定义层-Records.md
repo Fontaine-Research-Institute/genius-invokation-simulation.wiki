@@ -41,6 +41,151 @@
 | `trait ShowRecord` | 同上 | 内容类型自己实现显示 |
 | `type XRecorder = Recorder<XRecord>` 与 `*_recorded` 入口 | 各模块 `record.rs` | 各模块专用记录器 / 带记录的入口 |
 
+### 源码（逐字）
+
+> [!NOTE]
+> 下面贴出 `records/mod.rs` 的核心定义（`Record` / `ShowRecord` / 两种 `Recorder` 及其 impl，含 `cfg` 与 `derive` 行）。
+
+**`crates/definitions/src/records/mod.rs`**
+
+```rust
+/// 一条记录：**属于哪一步** + 任意内容（内容类型由使用方定义）。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Record<T> {
+    /// 步号（0 起；由写入方给）。
+    pub step: Nat,
+    /// 记录内容（类型由写入方定义）。
+    pub content: T,
+}
+
+impl<T> Record<T> {
+    /// 建一条记录。
+    pub const fn new(step: Nat, content: T) -> Record<T> {
+        Record { step, content }
+    }
+}
+
+/// **内容类型自己定义如何显示**（记录器不预设种类 / 字段）。
+pub trait ShowRecord {
+    /// 把这条内容写成文本（零依赖；由内容类型决定格式）。
+    fn show(&self, out: &mut String);
+}
+
+/// **记录器**：泛型容器，按写入顺序保存 Record。
+///
+/// 唯一写入入口 [Recorder::push]；对外只读指针 [Recorder::entries]。
+#[cfg(feature = "records")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Recorder<T> {
+    entries: Vec<Record<T>>,
+}
+
+/// **关闭 feature 时的记录器**：零大小，push 为空操作（零开销）。
+#[cfg(not(feature = "records"))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Recorder<T> {
+    marker: std::marker::PhantomData<T>,
+}
+
+#[cfg(feature = "records")]
+impl<T> Default for Recorder<T> {
+    fn default() -> Recorder<T> {
+        Recorder::new()
+    }
+}
+
+#[cfg(feature = "records")]
+impl<T> Recorder<T> {
+    /// 空记录器。
+    pub const fn new() -> Recorder<T> {
+        Recorder {
+            entries: Vec::new(),
+        }
+    }
+
+    /// **唯一写入入口**：把一条内容记到某一步。
+    pub fn push(&mut self, step: Nat, content: T) {
+        self.entries.push(Record::new(step, content));
+    }
+
+    /// 只读遍历（顺序 = 写入顺序）。
+    pub fn entries(&self) -> &[Record<T>] {
+        &self.entries
+    }
+
+    /// 清空。
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    /// 记录条数。
+    pub fn len(&self) -> Nat {
+        Nat::new(self.entries.len() as _)
+    }
+
+    /// 是否一条都没有。
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// 某一「步」的全部内容（按写入顺序；只读迭代）。
+    pub fn step_entries(&self, step: Nat) -> impl Iterator<Item = &T> + '_ {
+        self.entries
+            .iter()
+            .filter(move |record| record.step == step)
+            .map(|record| &record.content)
+    }
+}
+
+#[cfg(not(feature = "records"))]
+impl<T> Recorder<T> {
+    /// 空记录器（零大小）。
+    pub const fn new() -> Recorder<T> {
+        Recorder {
+            marker: std::marker::PhantomData,
+        }
+    }
+
+    /// **空实现**：丢弃内容（关闭时零开销）。
+    pub fn push(&mut self, _step: Nat, _content: T) {}
+
+    /// 只读遍历（关闭时恒为空）。
+    pub fn entries(&self) -> &[Record<T>] {
+        &[]
+    }
+
+    /// 空实现。
+    pub fn clear(&mut self) {}
+
+    /// 记录条数（关闭时恒为 0）。
+    pub fn len(&self) -> Nat {
+        Nat::ZERO
+    }
+
+    /// 关闭时恒为空。
+    pub fn is_empty(&self) -> bool {
+        true
+    }
+
+    /// 关闭时恒为空迭代。
+    pub fn step_entries(&self, _step: Nat) -> impl Iterator<Item = &T> + '_ {
+        std::iter::empty()
+    }
+}
+
+impl<T: ShowRecord> Recorder<T> {
+    /// **导出为纯文本**（只读；每行 = 步号 + 内容自己的显示）。
+    pub fn render(&self) -> String {
+        let mut text = String::new();
+        for record in self.entries() {
+            text.push_str(&format!("[步 {}] ", record.step.get()));
+            record.content.show(&mut text);
+            text.push('\n');
+        }
+        text
+    }
+}
+```
 ## 4. 不变量与禁止
 
 > [!IMPORTANT]

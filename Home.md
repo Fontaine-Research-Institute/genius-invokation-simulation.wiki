@@ -119,7 +119,7 @@ python tools/run-compute.py --list
 | 页面 | 内容 |
 |---|---|
 | [[卡牌研究]] | 栏目说明、模板、已研究卡列表 |
-| [[卡牌研究-爱诺]] | 爱诺：完整代码 + 逐段解释为什么这么写 |
+| [[实现示例-爱诺]] | 爱诺：完整代码 + 逐段解释为什么这么写 |
 | [[卡牌研究-芙宁娜]] | 芙宁娜：天赋、万众瞩目、形态切换的设计研究（未实现） |
 | [[卡牌研究-模板]] | 新增卡牌研究页的模板 |
 
@@ -145,6 +145,7 @@ python tools/run-compute.py --list
 - `_Sidebar.md` / `_Footer.md` 由维护者统一维护，普通页面不写。
 - 每个模块页固定 8 节：职责 / 关键概念与类型 / 公开入口 / 不变量与禁止 / 依据（规则书与 D 编号）/ 常见误用 / 测试 / 待接入与待实测。
 - 样式规范：标题带序号、表格带对齐行、关键提醒用 GitHub 警告块（`[!NOTE]` / `[!IMPORTANT]` / `[!WARNING]`），**不使用表情符号**。
+- 页面引用官方素材图片时，图片下方必须原样写这两行（见 `ASSETS.md` §三）：`图片来源：米哈游《原神》官方素材，版权归 miHoYo / HoYoverse 所有。<br>Image source: official Genshin Impact artwork by HoYoverse. All rights belong to miHoYo / HoYoverse.`。
 - 本 Wiki 写的是**代码现状**。与旧文档（`new/README.md`、`结构.md`、`分工计划.md`）冲突时，以**代码 + 决策日志**为准；已知偏差见 [[Architecture]] 末节。
 
 ---

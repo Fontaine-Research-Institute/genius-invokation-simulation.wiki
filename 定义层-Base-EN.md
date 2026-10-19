@@ -38,6 +38,140 @@ Every identity therefore owns exactly one definition data item (`StateText` / `S
 
 Example references (type + file + note): `ELEMENTS: [Element; 7]` in `base/element.rs`; the state trait in `families/action_card/status/state.rs`.
 
+### Source (verbatim)
+
+> [!NOTE]
+> The excerpts below are copied from the current repository (signatures and doc comments verbatim; bodies omitted where not needed — see the file for the full implementation).
+
+**`crates/definitions/src/base/element.rs`**
+
+```rust
+
+/// 元素（7 种）。
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Element {
+    /// 火。
+    Pyro,
+    /// 水。
+    Hydro,
+    /// 雷。
+    Electro,
+    /// 草。
+    Dendro,
+    /// 冰。
+    Cryo,
+    /// 风。
+    Anemo,
+    /// 岩。
+    Geo,
+}
+```
+
+**`crates/definitions/src/base/family.rs`**
+
+```rust
+
+/// L1 牌族（id 区域）。
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum CardFamily {
+    /// 行动牌（有类型：支援 / 装备 / 事件）。
+    ActionCard,
+    /// 召唤物（无类型）。
+    Summon,
+    /// 角色牌（无类型）。
+    Character,
+    /// 敌人牌（无类型）。
+    Enemy,
+    /// 状态（无类型；角色状态 / 出战状态在牌族自己的 StatusType 里区分）。
+    Status,
+}
+```
+
+**`crates/definitions/src/base/id.rs`**
+
+```rust
+/// 卡牌 id：某个牌族 id 空间内的编号（跨牌族不保证唯一）。
+#[repr(transparent)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct CardId(pub Nat);
+
+impl CardId {
+    /// **const 构造**（用于写常量）。
+    pub const fn new(v: u32) -> CardId {
+        CardId(Nat::new(v))
+    }
+}
+```
+
+**`crates/definitions/src/base/perspective.rs`**
+
+```rust
+/// 卡面写法里不出现它（写的是 `SideScope::Own` / `SideScope::Opponent`，
+/// 由本绑定在解析时换成具体的一侧）。
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Perspective {
+    /// 我方（`DefState::me`）是视角方。
+    Me,
+    /// 敌方（`DefState::opp`）是视角方。
+    Opp,
+}
+```
+
+**`crates/definitions/src/families/action_card/status/state.rs`**
+
+```rust
+/// 状态身份（D95/D96/D110）：具体状态模块定义自己的零大小类型 + 一份静态实例；
+/// 运行期身份 = 指向那份实例的指针；静态定义数据 = 它给出的 StateText（名字 + 描述）。
+///
+/// 谁定义状态谁给类型；使用处 import 那个模块、拿到静态实例后交给 StateList 的操作。
+/// 本层**只解释身份 + 形态**，不解释减费 / 赋能等具体语义（D108）。
+pub trait StateIdentity: 'static + std::fmt::Debug {
+    /// 状态的静态定义数据（4 语名字 + 描述；只有一份，不拷贝）。
+    fn text(&self) -> &'static StateText;
+
+    /// 这个状态是布尔值还是必须带层数。
+    fn form(&self) -> StateForm;
+
+    /// **身份地址** = 指向该身份**定义数据**的指针（D57 / D58 口径）。
+    ///
+    /// 为什么不用 `&dyn StateIdentity` 的地址：零大小（ZST）静态实例**没有独立地址**
+    /// （本仓库实测 rustc 1.98.1 下不同 ZST 静态实例地址相同），直接比 `&dyn` 会把
+    /// 不同身份判成同一身份。所以身份一律取「它指向的那份数据」的地址。
+    ///
+    /// 默认实现 = [`StateIdentity::text`] 返回的那份 `StateText` 的地址：本仓库每个身份
+    /// 都有唯一一份文本数据；将来有独立定义数据（如 `&'static StatusDef`）的实现可以覆盖，
+    /// 返回定义本身的地址（同样唯一）。
+    fn identity_address(&self) -> *const () {
+        self.text() as *const StateText as *const ()
+    }
+
+    /// 状态的可读名字（调试 / 日志用；**不参与身份判断**）。
+    ///
+    /// 默认从 StateText 取中文原文；状态模块想换语言自己覆盖。
+    fn name(&self) -> &'static str {
+        self.text()
+            .name
+            .get(crate::generated::Lang::ZhCn)
+            .text()
+            .unwrap_or("")
+    }
+}
+
+/// 状态身份的**身份地址**（= 指向其定义数据的指针；折叠键 / 比较都用它）。
+pub fn state_address(state: &'static dyn StateIdentity) -> *const () {
+    state.identity_address()
+}
+
+/// 两个状态身份是否是**同一份身份**（比较 `identity_address()`；D57 / D58）。
+///
+/// **不要**直接比 `&dyn StateIdentity`（`std::ptr::addr_eq`）：ZST 静态实例的地址可能相同。
+pub fn same_state_identity(
+    left: &'static dyn StateIdentity,
+    right: &'static dyn StateIdentity,
+) -> bool {
+    std::ptr::eq(left.identity_address(), right.identity_address())
+}
+```
 ## 4. Invariants and prohibitions
 
 > [!IMPORTANT]

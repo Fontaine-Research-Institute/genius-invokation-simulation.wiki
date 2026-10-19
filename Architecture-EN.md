@@ -70,6 +70,287 @@ Inside `definitions`: `base/` (L1 families + ids + elements + perspective), `fam
 
 **Text data flow**: `generated/data/*.json` -> `build.rs` (generates static tables into `OUT_DIR` at compile time) -> `generated` accessors -> `richtext::parse` (strict) -> `generated::text::render` (sources -> final string).
 
+### 3.1 Interface Source Excerpts (verbatim from the current repository)
+
+**Root state `DefState`**
+
+`new/crates/definitions/src/state/def_state.rs:58-82`
+
+```rust
+/// **一局对局的完整状态**：我方全部区 + 敌方全部区（两个具名实例，D34）+ 回合数。
+///
+/// 容器没有身份（D42）：它就是「这一局」这个变量本身，不出现对局号、不登记。
+#[derive(Clone, Debug, PartialEq)]
+pub struct DefState {
+    /// 我方的全部区。
+    me: PlayerDefs,
+    /// 敌方的全部区。
+    opp: PlayerDefs,
+    /// 回合数（0 = 还没开始第一回合；每回合开始 +1；上限见
+    /// `crate::state::terminal::ROUND_LIMIT`）。
+    ///
+    /// 依据：规则书·其他规则 对局回合上限「第15回合开始时，如果仍未分出胜负，则双方都会输掉
+    /// 这场对局」—— 判定需要知道「现在是第几回合」，所以回合数由根状态持有。
+    round: Nat,
+    /// **本回合的先手牌手**（行动阶段 / 结束阶段的处理起始方；[`None`] = 还没裁定）。
+    ///
+    /// 依据：规则书·进行行动 战斗行动【宣布结束】「先『宣布回合结束』的牌手会成为
+    /// 『先手牌手』，并在下回合的行动阶段优先行动」；其他规则·结算顺序第 1 条
+    /// 「先结算当前牌手的所有卡牌效果」。
+    ///
+    /// 写入方：开局 / 加载流程（第一回合由外部裁定；之后由上一回合的先宣布者接任）。
+    /// 读取方：引擎求解接口 `state::terminal::DefRules::to_move`（当前轮到谁行动）。
+    first_player: Option<Perspective>,
+}
+```
+
+**Action entry `use_skill_me`**
+
+`new/crates/definitions/src/flow/skill_use.rs:430-446`
+
+```rust
+/// **使用技能**（我方使用；下落标记读根状态）。
+///
+/// - 成功 -> 结算分支（确定性技能恰好一支）；settlement 会被**插入**「使用技能后」的子结算
+///   （D196：插到当前 cursor 位置 = 步边界；调用方之后用 pending::execute_frames 执行完）；
+/// - 失败 -> Err，state / settlement 一个字节都不改；
+/// - 下落攻击标记（S8.10）：读 `state.me().plunging()` 判生效形态；战斗行动结束时按
+///   `battle_action_end_me` 清除并写回根状态。需要显式传标记时用
+///   [use_skill_me_with_plunging]。
+pub fn use_skill_me(
+    state: &DefState,
+    env: &SkillFlowEnv<'_>,
+    request: &SkillUseRequest<'_>,
+    settlement: &mut SkillFrames,
+) -> Result<SkillOutcome, SkillUseError> {
+    // 标记的持有区在根状态（PlayerDefs::plunging）：旧入口读使用方当前标记。
+    use_skill_me_with_plunging(state, env, request, settlement, state.me().plunging())
+}
+```
+
+**Step `Step`**
+
+`new/crates/definitions/src/keywords/step.rs:44-48`
+
+```rust
+/// **一步**：一组关键字操作（数据；顺序 = 显示 / 执行顺序）。
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Step {
+    ops: Vec<KeywordOp>,
+}
+```
+
+**Dispatch `dispatch`**
+
+`new/crates/definitions/src/timeline/dispatch.rs:60-96`
+
+```rust
+/// **单侧派发**：从一个牌手的注册表里取出「这个时机、条件成立」的登记项，按结算顺序排好。
+///
+/// 排序 = `结算顺序.md` §一 第 2~4 条：来源类别 -> 进场先后 -> 登记顺序（稳定排序）。
+/// 第 1 条「当前牌手优先」不在本函数里：它由 [`resolve`] 用「两个注册表的先后」表达。
+///
+/// 只读 + 不执行：不调用任何效果函数指针，也不改注册表。
+#[must_use]
+pub fn dispatch<'e, K, E>(
+    registry: &TriggerRegistry<K, E>,
+    timing: K,
+    event: &'e Event,
+) -> Vec<Pending<'e, E>>
+where
+    K: Copy + PartialEq,
+    E: Copy,
+{
+    // 1) 只留「时机相等 + 条件成立」的登记项。
+    let mut matched: Vec<Trigger<K, E>> = registry
+        .entries()
+        .iter()
+        .copied()
+        .filter(|trigger| trigger.applies(timing, event))
+        .collect();
+    // 2) 按结算顺序排（稳定排序：完全同序时保持登记顺序）。
+    matched.sort_by(by_resolution_order);
+    // 3) 产出「函数指针 + 事件」的待执行列表（不执行）。
+    matched
+        .into_iter()
+        .map(|trigger| Pending {
+            effect: trigger.effect,
+            event,
+            owner: trigger.owner,
+            source_kind: trigger.source_kind,
+            entry: trigger.entry,
+        })
+        .collect()
+}
+```
+
+**Insert sub-settlement `Resolution::insert`**
+
+`new/crates/definitions/src/timeline/suspend.rs:168-178`
+
+```rust
+    /// **插入子结算**：在当前帧当前位置压入新帧（父帧的 `cursor` 不动）。
+    ///
+    /// - 子结算执行完后**回到插入点**，继续父帧剩余步骤；
+    /// - 不重排父帧已有步骤（不是 LIFO 触发栈）；
+    /// - 空插入 = 不做任何事。
+    pub fn insert(&mut self, steps: Vec<Queued<E>>) {
+        if steps.is_empty() {
+            return;
+        }
+        self.frames.push(Frame::new(steps));
+    }
+```
+
+**Settlement snapshot `Resolution::snapshot`**
+
+`new/crates/definitions/src/timeline/suspend.rs:202-217`
+
+```rust
+    /// **只读快照**：当前结算嵌套状态（当前帧 / 剩余步骤 / 插入点）。
+    ///
+    /// 不改状态、不含函数指针；供打印 / 导出对照游戏结算顺序。
+    pub fn snapshot(&self) -> ResolutionSnapshot {
+        let current = match self.frames.len() {
+            0 => None,
+            len => Some(nsub!(Nat::new(len as _), Nat::new(1))),
+        };
+        let frames = self
+            .frames
+            .iter()
+            .enumerate()
+            .map(|(depth, frame)| frame.snapshot(Nat::new(depth as _)))
+            .collect();
+        ResolutionSnapshot { current, frames }
+    }
+```
+
+**Record entry `Recorder::push`**
+
+`new/crates/definitions/src/records/mod.rs:88-91`
+
+```rust
+    /// **唯一写入入口**：把一条内容记到某一步。
+    pub fn push(&mut self, step: Nat, content: T) {
+        self.entries.push(Record::new(step, content));
+    }
+```
+
+**Fold back `fold_states`**
+
+`new/crates/definitions/src/flow/mod.rs:130-147`
+
+```rust
+/// **折叠回**（D191）：把局面完全相同的分支合并，概率**精确相加**。
+///
+/// 观测点展开出的分支是临时的（D191：展开 / 回收成对）：一旦不再需要区分「怎么走到这个局面」，
+/// 就把等价分支折叠回一支。比较口径 = DefState 的 PartialEq（各区自己的等价语义，
+/// 统计不参与，D187）；顺序保持首次出现顺序（可复现）。
+///
+/// 注意：只比较**局面**，不比较待执行（Queued 没有 PartialEq）；需要连待执行一起折叠时，
+/// 由调用方先执行完待执行再调本函数（skill_use / play_card 内部就是这么用的）。
+pub fn fold_states(branches: Vec<(DefState, Fraction)>) -> Vec<(DefState, Fraction)> {
+    let mut folded: Vec<(DefState, Fraction)> = Vec::new();
+    for (state, probability) in branches {
+        match folded.iter_mut().find(|(existing, _)| *existing == state) {
+            Some(entry) => entry.1 = entry.1.exact_add(probability),
+            None => folded.push((state, probability)),
+        }
+    }
+    folded
+}
+```
+
+
+**Keyword function: damage**
+
+`new/crates/definitions/src/keywords/keyword.rs:241-292`
+
+```rust
+/// **造成伤害**：对选择器解析出的每个角色走伤修链（加伤 -> 护盾 -> 减伤 -> 扣血 / 附着 / 反应）。
+///
+/// 每次伤害都派发「生命值变动」待执行（不执行，步末统一做，D204）。
+pub fn cause_damage(state: &DefState, env: &EffectEnv<'_>, args: &DamageArgs) -> KeywordResult {
+    let targets = resolve(state, args.targets, &env.resolve_context());
+    let candidates = character_targets(state, &targets);
+    fan_out(state, env, candidates, args.pick, |current, side, target| {
+        let target_state = character_state(current, side, target)?;
+        let player = player_of(current, side);
+        // 乘算 / 除算修饰随参数进来（卡面「此次伤害翻倍」等）；默认 NONE。
+        let chain_env = DamageChainEnv::new(player.combat_status(), &target_state.states)
+            .with_modifiers(args.modifiers);
+        let chained = damage_with_chain(
+            &target_state,
+            env.subject(),
+            target,
+            args.amount,
+            args.ty,
+            &ChainDamageEnv {
+                damage: &env.damage,
+                chain: &chain_env,
+                bonus: DamageBonus {
+                    increases: env.increases,
+                    mastery: env.mastery,
+                    reaction_bonus: Nat::ZERO,
+                    reacted: false,
+                },
+                context: env.effect_context,
+                triggers: env.character_triggers(side),
+            },
+        );
+        let next = with_character(current, side, target, chained.outcome.state);
+        let mut pending = PendingSet::new();
+        for item in chained.pending {
+            push_pending(
+                &mut pending,
+                side,
+                FlowPending::Character {
+                    character: target,
+                    pending: item,
+                },
+            );
+        }
+        // R4：伤害路径判出的反应不在这里执行（D204 步内不插）；记成反应子结算，
+        // 由步执行器在步边界插入执行（做完回到原步骤）。
+        let mut reactions = Vec::new();
+        if let Some(hit) = chained.reaction {
+            reactions.push(ReactionRequest::new(hit, env.viewer(), side, false));
+        }
+        Some((next, pending, reactions))
+    })
+}
+```
+
+**Rules ops: settlement order predicate**
+
+`new/crates/definitions/src/rules/ops/order.rs:38-59`
+
+```rust
+/// 同一时间点、同一牌手内：first 是否先于 second 结算（规则书第 2 条）。
+///
+/// 同一类别 -> false（同类按进场先后，规则书第 3 条，见 same_source_uses_entry_order）。
+pub fn resolves_before(first: EffectSource, second: EffectSource) -> bool {
+    // 同一类别不比先后（同类按进场先后，规则书第 3 条）。
+    if first == second {
+        return false;
+    }
+    let mut seen_first = false;
+    for source in SOURCE_ORDER {
+        if source == first {
+            if seen_first {
+                return false;
+            }
+            seen_first = true;
+        }
+        if source == second {
+            return seen_first;
+        }
+    }
+    false
+}
+```
+
+
 ## 4. How "The Framework Only Provides Interfaces" Lands
 
 > [!NOTE]

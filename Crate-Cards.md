@@ -41,6 +41,143 @@
 > [!NOTE]
 > 卡牌定义用 `static`（需要稳定地址）；技能定义 `SkillDef` 含 id / 名字 / 描述 / `kind` / `cost` / `effect` 函数指针。
 
+### 3.1 真实源码（逐字摘自当前仓库）
+
+**卡牌 id `ID`**
+
+`new/crates/cards/src/cards/character/aino/mod.rs:30-31`
+
+```rust
+/// 爱诺的卡牌 id（角色牌族）。
+pub const ID: CardId = CardId::new(1216);
+```
+
+**版本声明 `card_game_version!`**
+
+`new/crates/cards/src/cards/character/aino/mod.rs:42`
+
+```rust
+gi_genius_invokation_definitions::card_game_version!(6, 2);
+```
+
+**源码声明 `card_source!`**
+
+`new/crates/cards/src/cards/character/aino/mod.rs:54`
+
+```rust
+gi_genius_invokation_definitions::card_source!(path: ["character", "aino"]);
+```
+
+**标签元组 `Tags`**
+
+`new/crates/cards/src/cards/character/aino/mod.rs:62-65`
+
+```rust
+/// 标签集合（**类型级零大小元组**）：水元素 / 双手剑 / 挪德卡莱。
+///
+/// 标签就是类型本身（D54），所以这个元组零大小、无分配。
+pub type Tags = (Hydro, Claymore, NodKrai);
+```
+
+**标签常量 `TAGS`**
+
+`new/crates/cards/src/cards/character/aino/mod.rs:67-68`
+
+```rust
+/// 标签集合的常量值（三个零大小标签；运行期不存在）。
+pub const TAGS: Tags = (Hydro, Claymore, NodKrai);
+```
+
+**技能定义 `SKILL_12161`**
+
+`new/crates/cards/src/cards/character/aino/mod.rs:138-152`
+
+```rust
+/// 技能 12161 敲打修理法（普通攻击）。
+///
+/// - 文案：造成 2 点物理伤害。
+/// - 消耗：1 水元素骰 + 2 无色骰。
+pub static SKILL_12161: SkillDef = SkillDef {
+    id: SKILL_ID_NORMAL_ATTACK,
+    name: zh_only("敲打修理法"),
+    description: zh_only("造成2点物理伤害。"),
+    kind: SkillKind::normal_attack(),
+    cost: SkillCost::from_dice(&[
+        CostComponent::SpecificElement(Element::Hydro, Nat::new(1)),
+        CostComponent::AnyColor(Nat::new(2)),
+    ]),
+    effect: normal_attack_effect,
+};
+```
+
+**角色牌定义 `AINO`**
+
+`new/crates/cards/src/cards/character/aino/mod.rs:206-217`
+
+```rust
+/// 爱诺的角色牌定义（第一张卡样板）。
+///
+/// 用 `static` 而不是 `const`：定义需要**稳定地址**（将来注册表 / 状态里存引用）。
+pub static AINO: CharacterDef<Tags> = CharacterDef {
+    id: ID,
+    name: zh_only("爱诺"),
+    tags: TAGS,
+    max_hp: MAX_HP,
+    max_energy: MAX_ENERGY,
+    // 顺序固定：普攻 → 战技 → 爆发 → 被动（与游戏内文本描述的 skills 顺序一致）。
+    skills: &[&SKILL_12161, &SKILL_12162, &SKILL_12163, &SKILL_12164],
+};
+```
+
+**卡牌源码表 `SOURCE_FILES`**
+
+`new/crates/cards/src/source/mod.rs:23-27`
+
+```rust
+/// 已接入的**卡牌**源码文件清单（手写登记，按 path 字典序升序）。
+///
+/// 新增卡：文件里写 `gi_genius_invokation_definitions::card_source!(path: [...]);` 后，
+/// 在这里加一行 `&crate::cards::<牌族>::<卡>::SOURCE`。
+pub static SOURCE_FILES: &[&SourceFile] = &[&crate::cards::character::aino::SOURCE];
+```
+
+**`source_files`**
+
+`new/crates/cards/src/source/mod.rs:29-32`
+
+```rust
+/// 全部已登记的卡牌源码文件（只读；顺序 = [SOURCE_FILES]）。
+pub fn source_files() -> &'static [&'static SourceFile] {
+    SOURCE_FILES
+}
+```
+
+**`source_of`**
+
+`new/crates/cards/src/source/mod.rs:34-37`
+
+```rust
+/// 按 path 精确查找（path 口径 = 宏路径分段拼出的相对 crate 根路径）。
+pub fn source_of(path: &str) -> Option<&'static SourceFile> {
+    SOURCE_FILES.iter().copied().find(|file| file.path == path)
+}
+```
+
+**`source_files_under`**
+
+`new/crates/cards/src/source/mod.rs:39-45`
+
+```rust
+/// 按路径前缀筛出某目录下的文件（path 口径同上；只读迭代器）。
+pub fn source_files_under(prefix: &str) -> impl Iterator<Item = &'static SourceFile> + '_ {
+    SOURCE_FILES
+        .iter()
+        .copied()
+        .filter(move |file| file.path.starts_with(prefix))
+}
+```
+
+
 ## 4. 不变量与禁止
 
 > [!IMPORTANT]

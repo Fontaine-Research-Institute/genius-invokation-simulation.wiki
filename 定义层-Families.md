@@ -43,15 +43,57 @@
 
 ## 3. 公开入口
 
-各牌族 `mod.rs` 只做导出，详细签名见各牌族专页：[[定义层-Character]]、[[定义层-Action-Card]]、[[定义层-Summon-Enemy-Status]]。
+> [!NOTE]
+> 本节代码逐字取自当前仓库（含 use / derive / 文档注释等样板）。超长函数体截断为「签名 + 开头几行」并注明从略；未截断的即为全文。
 
-| 牌族 | 入口模块 | 代表导出 |
-|---|---|---|
-| ActionCard | `families::action_card` | `ActionCardType`、`def::ActionCardDef`、`zones::{HandState, PileState, query}`、`areas::{SupportZone, SupportDuration, HandCardStates, CurrentCost}` |
-| Character | `families::character` | `CharacterDef`、`SkillDef`、`SkillKind`、`CharacterState`、`zones::*`、`damage_chain::*`、`skill_flow::*` |
-| Summon | `families::summon` | `SummonDef`、`SummonEffectKind`、`zones::SummonZone` |
-| Enemy | `families::enemy` | `def::EnemyDef` |
-| Status | `families::status` | `StatusType`、`StatusDef`、`known::*`、`arcane_edict::ArcaneEdict` |
+### 3.1 牌族与类型枚举
+
+**`CardFamily`** — `crates/definitions/src/base/family.rs`
+
+```rust
+/// L1 牌族（id 区域）。
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum CardFamily {
+    /// 行动牌（有类型：支援 / 装备 / 事件）。
+    ActionCard,
+    /// 召唤物（无类型）。
+    Summon,
+    /// 角色牌（无类型）。
+    Character,
+    /// 敌人牌（无类型）。
+    Enemy,
+    /// 状态（无类型；角色状态 / 出战状态在牌族自己的 StatusType 里区分）。
+    Status,
+}
+```
+
+**`ActionCardType`** — `crates/definitions/src/families/action_card/mod.rs`
+
+```rust
+/// 行动牌的类型（L2）。
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum ActionCardType {
+    /// 支援牌：打到支援区，留在场上持续生效（场地 / 伙伴 / 道具 / 护盾 / 元素幻变 …）。
+    Support,
+    /// 装备牌：挂到角色身上（武器 / 圣遗物 / 天赋 / 特技 …）。
+    Equipment,
+    /// 事件牌：结算完就离开（料理 / 秘传 / 元素共鸣 / 战斗行动 …）。
+    Event,
+}
+```
+
+**`StatusType`** — `crates/definitions/src/families/status/mod.rs`
+
+```rust
+/// 状态的类型（L2）：角色状态 / 出战状态。
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum StatusType {
+    /// 角色状态：附在**某个角色**身上（跨回合，跟随角色）。
+    CharacterStatus,
+    /// 出战状态：附在**某方场上**（不跟随具体角色）。
+    CombatStatus,
+}
+```
 
 ## 4. 不变量与禁止
 
